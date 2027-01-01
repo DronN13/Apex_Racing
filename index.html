@@ -3229,6 +3229,7 @@ applyGraphicsQuality();
 updateCoinCounter();
 setInterval(updateCoinCounter, 1000);
 Auth.restore();
+setTimeout(()=>ApexLiveOperations.start(),1500);
 lastTime = performance.now();
 animate(lastTime);
 </script>
