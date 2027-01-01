@@ -2142,7 +2142,9 @@ function finishRace(serverResult = null) {
   const errorText = !verified && serverResult?.error
     ? `<br><span style="color:#fca5a5">${String(serverResult.error).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}</span>`
     : '';
-  document.getElementById('f-stats').innerHTML = `Трасса: <b style="color:#fff">${activeTrack.def.name}</b><br>Общее время клиента: <b style="color:#fff">${fmtTime(raceTimer)}</b><br>Лучший круг: <b style="color:#22c55e">${fmtTime(bestLap)}</b><br>${positionText}${rewardText}${errorText}`;
+  const totalTime = verified && Number.isFinite(Number(serverResult.elapsed_ms)) ? fmtTime(Number(serverResult.elapsed_ms) / 1000) : fmtTime(raceTimer);
+  const totalTimeLabel = verified ? 'Общее время сервера' : 'Время клиента (не подтверждено)';
+  document.getElementById('f-stats').innerHTML = `Трасса: <b style="color:#fff">${activeTrack.def.name}</b><br>${totalTimeLabel}: <b style="color:#fff">${totalTime}</b><br>Лучший круг (клиент): <b style="color:#22c55e">${fmtTime(bestLap)}</b><br>${positionText}${rewardText}${errorText}`;
 }
 
 const Game = {
