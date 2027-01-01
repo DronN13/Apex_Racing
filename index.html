@@ -2485,10 +2485,10 @@ const Multiplayer={
  async toggleReady(){this.ready=!this.ready;await this.updatePresence();if(this.channel)await this.channel.send({type:'broadcast',event:'lobby-refresh',payload:{}});},
  async startRace(){
   if(!this.room||this.room.host_id!==Auth.account.id)return;
-  const roomRaceSettings={race_laps:3,race_difficulty:'medium'};
-  const {error}=await apexSupabase.from('game_rooms').update({status:'racing',started_at:new Date().toISOString(),...roomRaceSettings}).eq('id',this.room.id);
-  if(error){this.status('Ошибка старта: '+error.message);return;}
-  Object.assign(this.room,roomRaceSettings);
+  try {
+   const roomSettings=await ApexRace.startRoom(this.room.id);
+   Object.assign(this.room,roomSettings);
+  } catch(error) { this.status('Ошибка старта: '+error.message); return; }
   await this.channel.send({type:'broadcast',event:'race-start',payload:{}});this.close();Game.launchRace();
  },
  renderChatMessage(message){
@@ -2825,6 +2825,10 @@ const ApexRace = {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Сервер отклонил событие гонки.');
     return result;
+  },
+  async startRoom(roomId) {
+    const result = await this.request('start_room', { room_id: roomId });
+    return result.room;
   },
   start() {
     this.sessionId = null;
