@@ -1662,7 +1662,9 @@ const ApexControls = (() => {
       const reset=()=>{touch.steer=0;knob.style.transform='translateX(0px)';};
       pad.addEventListener('pointerup',reset);pad.addEventListener('pointercancel',reset);
       const actions=el.children[1];
-      if(window.ApexSessionData?.verified===true&&['admin','owner'].includes(window.ApexSessionData.role)&&!el.querySelector('#apex-touch-admin')){
+      const isAdminTouch=window.ApexSessionData?.verified===true&&['admin','owner'].includes(window.ApexSessionData.role);
+      const existingAdminTouch=el.querySelector('#apex-touch-admin');if(existingAdminTouch)existingAdminTouch.style.display=isAdminTouch?'':'none';
+      if(isAdminTouch&&!existingAdminTouch){
         const adminBtn=document.createElement('button');adminBtn.id='apex-touch-admin';adminBtn.textContent='U · ADMIN';adminBtn.style.cssText='height:42px;padding:0 10px;border-radius:12px;background:rgba(234,179,8,.8);color:#111827;border:2px solid white;font-weight:900;';adminBtn.onclick=()=>ApexFeatures.openAdmin();actions.append(adminBtn);
       }
       const gas=el.querySelector('#apex-touch-gas'),brake=el.querySelector('#apex-touch-brake');
