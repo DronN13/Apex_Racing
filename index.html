@@ -178,8 +178,10 @@
     <p id="account-subtitle" style="font-size:13px;color:var(--muted);margin:0 0 16px;">Создай аккаунт Apex Racing. Он будет доступен на других устройствах.</p>
     <label class="field-label" for="account-nickname">Никнейм</label>
     <input id="account-nickname" type="text" maxlength="20" autocomplete="username" placeholder="Например, Racer_01">
-    <label class="field-label" for="account-car-number">Номер машины (для мини-карты)</label>
-    <input id="account-car-number" type="text" inputmode="numeric" maxlength="3" placeholder="Например, 27" value="0" />
+    <div id="account-car-number-wrap">
+      <label class="field-label" for="account-car-number">Номер машины (для мини-карты)</label>
+      <input id="account-car-number" type="text" inputmode="numeric" maxlength="3" placeholder="Например, 27" value="0" />
+    </div>
     <label class="field-label" for="account-password">Пароль</label>
     <input id="account-password" type="password" maxlength="128" autocomplete="new-password" placeholder="Минимум 8 символов">
     <div id="account-error" class="account-error"></div>
@@ -492,6 +494,14 @@
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
       <h2 class="font-racing" style="margin:0;">НАСТРОЙКИ</h2>
       <button class="btn" onclick="UI.showMainMenu()">✕</button>
+    </div>
+    <div class="glass" style="padding:14px;margin-bottom:16px;">
+      <div style="font-weight:800;margin-bottom:8px;">АККАУНТ</div>
+      <label class="field-label" for="s-account-username">Текущий никнейм</label>
+      <input id="s-account-username" type="text" maxlength="20" autocomplete="off" placeholder="Новый никнейм" />
+      <div id="s-username-status" class="account-error" aria-live="polite"></div>
+      <button id="s-username-save" class="btn btn-primary" style="width:100%;" onclick="Settings.changeUsername()">ИЗМЕНИТЬ НИКНЕЙМ</button>
+      <div style="font-size:11px;color:var(--muted);margin-top:7px;">Можно использовать 3–20 латинских букв, цифр и _. Никнейм должен быть свободен.</div>
     </div>
     <label class="field-label">Качество графики</label>
     <select id="s-quality" onchange="Settings.setQuality(this.value)">
@@ -2254,6 +2264,31 @@ applyGraphicsQuality(); toast('Качество графики обновлен�
   setVolume(v) { Save.volume = v; persistSave(); Sound.setVolume(v); document.getElementById('s-vol-val').textContent = Math.round(v*100)+'%'; },
   setWeather(w) { Save.weather = w; persistSave(); },
   setShowHud(b) { Save.showHud = b; persistSave(); },
+  async changeUsername() {
+    if(!Auth.isLoggedIn())return;
+    const input=document.getElementById('s-account-username'),status=document.getElementById('s-username-status'),button=document.getElementById('s-username-save');
+    const username=input.value.trim();
+    if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){status.textContent='Никнейм: 3–20 символов, только латинские буквы, цифры и _.';return;}
+    if(username.toLowerCase()===Auth.account.username.toLowerCase()){status.textContent='Это уже твой текущий никнейм.';return;}
+    const {data}=await apexSupabase.auth.getSession();
+    if(!data.session){status.textContent='Сессия истекла. Войди снова.';return;}
+    button.disabled=true;button.textContent='ПРОВЕРКА...';status.textContent='';
+    try{
+      const response=await fetch(SUPABASE_URL+'/functions/v1/apex-account',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+data.session.access_token},
+        body:JSON.stringify({action:'rename',username})
+      });
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'Не удалось изменить никнейм.');
+      Auth.account.username=result.user.username;
+      if(window.ApexSessionData)window.ApexSessionData.username=result.user.username;
+      document.getElementById('account-chip-name').textContent='👤 '+result.user.username;
+      input.value=result.user.username;
+      status.textContent='Никнейм успешно изменён.';
+    }catch(e){status.textContent=e.message||'Ошибка соединения с сервером.';}
+    finally{button.disabled=false;button.textContent='ИЗМЕНИТЬ НИКНЕЙМ';}
+  },
   resetSave() { Save = { ...DEFAULT_SAVE, bestTimes: {} }; persistSave(); toast('Сохранение сброшено'); UI.openSettings(); }
 };
 
@@ -2313,6 +2348,8 @@ const UI = {
     document.getElementById('s-vol-val').textContent = Math.round(Save.volume*100)+'%';
     document.getElementById('s-weather').value = Save.weather;
     document.getElementById('s-hud').checked = !!Save.showHud;
+    document.getElementById('s-account-username').value=Auth.account?.username||'';
+    document.getElementById('s-username-status').textContent='';
     this.showOverlay('settings-modal');
   },
   openControls() { this.showOverlay('controls-modal'); },
@@ -2384,14 +2421,15 @@ const ApexPrivateAssets={
 const Auth={
  mode:'register',account:null,
  show(){document.getElementById('account-screen').classList.remove('hidden');document.getElementById('account-password').value='';this.render();},
- render(){const login=this.mode==='login';document.getElementById('account-title').textContent=login?'С ВОЗВРАЩЕНИЕМ':'СОЗДАТЬ АККАУНТ';document.getElementById('account-subtitle').textContent=login?'Войди в свой аккаунт Apex Racing.':'Создай аккаунт Apex Racing. Он будет доступен на других устройствах.';document.getElementById('account-submit').textContent=login?'ВОЙТИ В ИГРУ':'ЗАРЕГИСТРИРОВАТЬСЯ';document.getElementById('account-switch').textContent=login?'Нет аккаунта? Зарегистрироваться':'Уже есть аккаунт? Войти';document.getElementById('account-password').autocomplete=login?'current-password':'new-password';document.getElementById('account-error').textContent='';},
+ render(){const login=this.mode==='login';document.getElementById('account-car-number-wrap').style.display=login?'none':'';document.getElementById('account-title').textContent=login?'С ВОЗВРАЩЕНИЕМ':'СОЗДАТЬ АККАУНТ';document.getElementById('account-subtitle').textContent=login?'Войди в свой аккаунт Apex Racing.':'Создай аккаунт Apex Racing. Он будет доступен на других устройствах.';document.getElementById('account-submit').textContent=login?'ВОЙТИ В ИГРУ':'ЗАРЕГИСТРИРОВАТЬСЯ';document.getElementById('account-switch').textContent=login?'Нет аккаунта? Зарегистрироваться':'Уже есть аккаунт? Войти';document.getElementById('account-password').autocomplete=login?'current-password':'new-password';document.getElementById('account-error').textContent='';},
  toggleMode(){this.mode=this.mode==='login'?'register':'login';this.render();},
  async submit(){
   const username=document.getElementById('account-nickname').value.trim(),password=document.getElementById('account-password').value;
-  const profileNumber=String(document.getElementById('account-car-number').value||'').replace(/[^0-9]/g,'').slice(0,3);
+  const isRegister=this.mode==='register';
+  const profileNumber=isRegister?String(document.getElementById('account-car-number').value||'').replace(/[^0-9]/g,'').slice(0,3):String(Save.raceNumber||'0');
   const error=document.getElementById('account-error'),button=document.getElementById('account-submit');
   if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){error.textContent='Никнейм: 3–20 символов, латинские буквы, цифры и _. ';return;}
-  if(profileNumber!==''&&Number(profileNumber)===13){error.textContent='Номер 13 недоступен.';return;}
+  if(isRegister&&profileNumber!==''&&Number(profileNumber)===13){error.textContent='Номер 13 недоступен.';return;}
   if(password.length<8){error.textContent='Пароль должен содержать минимум 8 символов.';return;}
   button.disabled=true;button.textContent='ПОДКЛЮЧЕНИЕ...';error.textContent='';
   try{
@@ -2399,7 +2437,8 @@ const Auth={
    const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось выполнить вход.');
    const {error:sessionError}=await apexSupabase.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});if(sessionError)throw sessionError;
    this.account=result.user;window.ApexSessionData={verified:true,role:result.user.role,username:result.user.username,userId:result.user.id,coins:result.user.coins};
-   Save.raceNumber=profileNumber||'0';persistSave();this.enterGame();
+   if(isRegister){Save.raceNumber=profileNumber||'0';persistSave();}
+   this.enterGame();
   }catch(e){error.textContent=e.message||'Ошибка соединения с сервером.';}
   finally{button.disabled=false;button.textContent=this.mode==='login'?'ВОЙТИ В ИГРУ':'ЗАРЕГИСТРИРОВАТЬСЯ';}
  },
