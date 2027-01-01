@@ -2671,6 +2671,7 @@ window.ApexTestMode={
   window.ApexSessionData={verified:false,role:'player',username:'Test_Racer',userId:testId,coins:0,inventory:[],testAccount:true,creative:false,gameMode:'player'};
   Save.coins=0;Save.raceNumber='0';
   const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display='none';
+  document.getElementById('account-chip-name').textContent='👤 Test_Racer · ТЕСТ';
   const banner=document.getElementById('apex-test-banner');if(banner)banner.classList.remove('hidden');
   createPlayerEntity();updateCoinCounter();UI.showMainMenu();
   toast('Локальный тестовый аккаунт создан. Данные не сохраняются на сервер.');
@@ -2683,6 +2684,7 @@ window.ApexTestMode={
   this.originalAccount=null;this.originalSession=null;this.originalSave=null;
   const banner=document.getElementById('apex-test-banner');if(banner)banner.classList.add('hidden');
   const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(Auth.account?.role)?'inline-flex':'none';
+  document.getElementById('account-chip-name').textContent='👤 '+(Auth.account?.username||'Игрок');
   createPlayerEntity();updateCoinCounter();UI.showMainMenu();
   toast('Тестовый режим завершён. Возвращён основной аккаунт.');
  }
