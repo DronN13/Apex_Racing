@@ -2747,7 +2747,7 @@ const ApexPresence = (() => {
       await apexSupabase.from('player_presence').upsert({
         user_id:Auth.account.id,last_seen:new Date().toISOString(),
         room_id:Multiplayer?.room?.id||null,
-        car_config:{carId:Save.carId,engine:Save.engine,spoiler:Save.spoiler,drivetrain:Save.drivetrain,bodyColor:Save.bodyColor,rimColor:Save.rimColor,mode:Mode}
+        car_config:{carId:Save.carId,engine:Save.engine,spoiler:Save.spoiler,drivetrain:Save.drivetrain,bodyColor:Save.bodyColor,rimColor:Save.rimColor,rimStyle:Save.rimStyle,tireType:Save.tireType,frontBumper:Save.frontBumper,rearBumper:Save.rearBumper,exhaust:Save.exhaust,exhaustOffset:Save.exhaustOffset,tint:Save.tint,suspHeight:Save.suspHeight,suspStiff:Save.suspStiff,customWidth:Save.customWidth,customLength:Save.customLength,customRoof:Save.customRoof,customHeight:Save.customHeight,plate:Save.plate,raceNumber:Save.raceNumber,decals:(Save.decals||[]).slice(0,20),mode:Mode}
       },{onConflict:'user_id'});
     }catch(_){}
   }
