@@ -155,6 +155,8 @@
   .account-switch { border: 0; background: transparent; color: #93c5fd; cursor: pointer; font: inherit; padding: 8px; }
   #account-chip { position: fixed; z-index: 40; top: 14px; right: 16px; display: none; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(15,23,42,.86); border: 1px solid rgba(255,255,255,.14); font-size: 12px; }
   #account-chip button { border: 0; background: transparent; color: #fca5a5; cursor: pointer; font: inherit; }
+  #coin-balance { display:inline-flex; align-items:center; min-width:1.2em; }
+  .coin-infinity { display:block; width:32px; height:24px; filter:drop-shadow(0 0 3px rgba(250,204,21,.65)) drop-shadow(0 0 7px rgba(245,158,11,.28)); overflow:visible; }
 </style>
 </head>
 <body>
@@ -714,7 +716,11 @@ function updateCoinCounter() {
   const el=document.getElementById('coin-balance'); if(!el)return;
   const session=window.ApexSessionData;
   const value=session && session.verified===true && ['admin','owner'].includes(session.role) ? 'infinity' : (session && session.verified===true ? session.coins : (Number.isFinite(Number(Save.coins)) ? Number(Save.coins) : 0));
-  el.textContent=value===null||value===undefined?'—':(value==='infinity'?'∞':Number(value).toLocaleString('ru-RU'));
+  if(value==='infinity') {
+    el.innerHTML='<svg class="coin-infinity" viewBox="0 0 32 24" role="img" aria-label="Бесконечные монеты"><defs><linearGradient id="coin-infinity-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4ad"/><stop offset=".38" stop-color="#facc15"/><stop offset=".72" stop-color="#f59e0b"/><stop offset="1" stop-color="#fde68a"/></linearGradient></defs><path d="M6 12 C6 7.2 11 7.2 16 12 C21 16.8 26 16.8 26 12 C26 7.2 21 7.2 16 12 C11 16.8 6 16.8 6 12" fill="none" stroke="url(#coin-infinity-gold)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  } else {
+    el.textContent=value===null||value===undefined?'—':Number(value).toLocaleString('ru-RU');
+  }
 }
 function getTrackDef(id = Save.trackId) { return TRACKS.find(t => t.id === id) || TRACKS[0]; }
 function getCarStats() {
