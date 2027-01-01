@@ -1356,65 +1356,65 @@ function buildTrack(trackDef) {
   gGeo.computeVertexNormals();
   let groundTexture;
   if(trackDef.id==='test_park'){
-    const tileCanvas=document.createElement('canvas');tileCanvas.width=tileCanvas.height=512;
-    const tx=tileCanvas.getContext('2d');tx.fillStyle='#f4f5f7';tx.fillRect(0,0,512,512);
-    const tile=64;
-    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
-      tx.fillStyle=(x+y)%2===0?'#f7f8fa':'#e9edf1';tx.fillRect(x*tile,y*tile,tile,tile);
-      tx.strokeStyle='#aab3bd';tx.lineWidth=2;tx.strokeRect(x*tile+1,y*tile+1,tile-2,tile-2);
-    }
-    groundTexture=new THREE.CanvasTexture(tileCanvas);
-    groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;
-    groundTexture.repeat.set(14,14);groundTexture.anisotropy=8;
-  }else groundTexture=createGrassTexture(trackDef.groundColor);
-  const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.96 }));
-  ground.receiveShadow = true; worldGroup.add(ground);
-
-  if(trackDef.id==='test_park'){
-    // Flat stunt arena: broad tiled floor, three clean launch ramps and one proper vertical loop.
+    // Flat stunt arena with true sloped ramp meshes, a separate trampoline and a shaped loop.
     const rampMat=new THREE.MeshStandardMaterial({color:0xf97316,metalness:.12,roughness:.72});
-    const rampTopMat=new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:.78});
+    const rampTopMat=new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:.78,side:THREE.DoubleSide});
     const railMat=new THREE.MeshStandardMaterial({color:0x475569,metalness:.22,roughness:.65});
     const rampSpots=[
-      {x:-48,z:-22,yaw:0,power:.62},
-      {x:10,z:-55,yaw:Math.PI*.5,power:.72},
-      {x:62,z:18,yaw:Math.PI,power:.66}
+      {x:-48,z:-22,yaw:0,rise:5.0,length:25,width:15},
+      {x:10,z:-55,yaw:Math.PI*.5,rise:5.6,length:27,width:15},
+      {x:62,z:18,yaw:Math.PI,rise:5.1,length:25,width:15}
     ];
-    rampSpots.forEach((spot,index)=>{
-      const group=new THREE.Group();group.position.set(spot.x,-.45,spot.z);group.rotation.y=spot.yaw;group.userData.practiceStructure=true;
-      const base=new THREE.Mesh(new THREE.BoxGeometry(15,1.0,25),rampMat);
-      base.position.set(0,1.15,0);base.rotation.x=-.20;base.castShadow=true;base.receiveShadow=true;group.add(base);
-      const deck=new THREE.Mesh(new THREE.BoxGeometry(14.7,.16,24.5),rampTopMat);
-      deck.position.set(0,1.72,-.05);deck.rotation.x=-.20;deck.receiveShadow=true;group.add(deck);
+    rampSpots.forEach((spot)=>{
+      const group=new THREE.Group();group.position.set(spot.x,-.5,spot.z);group.rotation.y=spot.yaw;group.userData.practiceStructure=true;
+      const halfL=spot.length/2,halfW=spot.width/2, rise=spot.rise;
+      // Solid wedge body: flat at entry, rising continuously to the exit.
+      const v=[
+        -halfW,0,-halfL, halfW,0,-halfL, -halfW,0,halfL, halfW,0,halfL,
+        -halfW,rise,halfL, halfW,rise,halfL
+      ];
+      const idx=[0,2,1,1,2,3,2,4,3,3,4,5,0,1,4,1,5,4,0,4,2,1,3,5,0,2,4,1,5,3];
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setIndex(idx);geo.computeVertexNormals();
+      const wedge=new THREE.Mesh(geo,rampMat);wedge.castShadow=true;wedge.receiveShadow=true;group.add(wedge);
+      // Visible driving deck follows exactly the same incline as the collision surface.
+      const deckGeo=new THREE.BufferGeometry();
+      const deckV=[-halfW+.18,.08,-halfL,halfW-.18,.08,-halfL,-halfW+.18,rise+.08,halfL,halfW-.18,rise+.08,halfL];
+      deckGeo.setAttribute('position',new THREE.Float32BufferAttribute(deckV,3));deckGeo.setIndex([0,2,1,1,2,3]);deckGeo.computeVertexNormals();
+      const deck=new THREE.Mesh(deckGeo,rampTopMat);deck.receiveShadow=true;group.add(deck);
+      const angle=Math.atan2(rise,spot.length);
       for(const side of [-1,1]){
-        const rail=new THREE.Mesh(new THREE.BoxGeometry(.45,1.15,24.5),railMat);
-        rail.position.set(side*7.35,1.95,0);rail.rotation.x=-.20;rail.castShadow=true;group.add(rail);
+        const rail=new THREE.Mesh(new THREE.BoxGeometry(.42,.8,spot.length),railMat);
+        rail.position.set(side*(halfW-.2),rise*.5+.42,0);rail.rotation.x=-angle;rail.castShadow=true;group.add(rail);
       }
       worldGroup.add(group);
-      const direction=new THREE.Vector3(Math.sin(spot.yaw),0,Math.cos(spot.yaw));
-      const trigger=new THREE.Vector3(spot.x,-.5,spot.z).addScaledVector(direction,8);
-      jumpRamps.push({x:trigger.x,z:trigger.z,r:8.5,power:spot.power,launchPitch:.22});
+      jumpRamps.push({x:spot.x,z:spot.z,yaw:spot.yaw,halfW:halfW-.25,halfL,rise,length:spot.length});
       structures.push({x:spot.x,z:spot.z,type:'ramp'});
     });
 
-    // A real vertical circular stunt loop (not a flat hoop on two posts).
-    const loopGroup=new THREE.Group();loopGroup.position.set(-2,12.2,55);loopGroup.userData.practiceStructure=true;
-    const loopRoad=new THREE.Mesh(
-      new THREE.TorusGeometry(10.8,3.15,20,112),
-      new THREE.MeshStandardMaterial({color:0x64748b,metalness:.18,roughness:.7,side:THREE.DoubleSide})
-    );
-    loopRoad.castShadow=true;loopRoad.receiveShadow=true;loopGroup.add(loopRoad);
-    const loopStripe=new THREE.Mesh(
-      new THREE.TorusGeometry(10.8,3.18,12,112),
-      new THREE.MeshStandardMaterial({color:0xf97316,metalness:.08,roughness:.75,wireframe:true})
-    );
-    loopGroup.add(loopStripe);
-    const supportMat=new THREE.MeshStandardMaterial({color:0x334155,metalness:.3,roughness:.7});
-    for(const side of [-1,1]){
-      const support=new THREE.Mesh(new THREE.BoxGeometry(1.2,24,1.2),supportMat);
-      support.position.set(side*12.2,-1.2,0);support.castShadow=true;loopGroup.add(support);
-    }
-    worldGroup.add(loopGroup);structures.push({x:-2,z:55,type:'loop'});
+    // A separate spring trampoline: this is the only object that applies an extra launch impulse.
+    const padGroup=new THREE.Group();padGroup.position.set(34,-.42,-35);padGroup.userData.practiceStructure=true;
+    const padBase=new THREE.Mesh(new THREE.CylinderGeometry(5.2,5.2,.75,32),new THREE.MeshStandardMaterial({color:0x1e293b,metalness:.35,roughness:.55}));
+    padBase.position.y=.25;padBase.castShadow=true;padGroup.add(padBase);
+    const padTop=new THREE.Mesh(new THREE.CylinderGeometry(4.85,4.85,.18,32),new THREE.MeshStandardMaterial({color:0x38bdf8,emissive:0x0369a1,emissiveIntensity:.65,roughness:.35}));
+    padTop.position.y=.72;padGroup.add(padTop);
+    for(let i=0;i<12;i++){const a=i/12*Math.PI*2;const spring=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.55,8),railMat);spring.position.set(Math.cos(a)*3.9,.37,Math.sin(a)*3.9);padGroup.add(spring);}
+    worldGroup.add(padGroup);jumpPads.push({x:34,z:-35,r:4.7,power:1.05});structures.push({x:34,z:-35,type:'trampoline'});
+
+    // Large loop-shaped passage: entry, rising vertical arc, slight sideways drift, and exit.
+    const loopPath=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-29,.2,48),new THREE.Vector3(-18,1.2,48),
+      new THREE.Vector3(-9,7,48),new THREE.Vector3(-5,19,48),
+      new THREE.Vector3(2,29,50),new THREE.Vector3(13,31,54),
+      new THREE.Vector3(24,24,59),new THREE.Vector3(29,12,63),
+      new THREE.Vector3(27,3,66),new THREE.Vector3(19,.2,68)
+    ],false,'catmullrom',.45);
+    const loopTube=new THREE.Mesh(new THREE.TubeGeometry(loopPath,220,5.2,20,false),new THREE.MeshStandardMaterial({color:0x64748b,metalness:.18,roughness:.68,side:THREE.DoubleSide}));
+    loopTube.castShadow=true;loopTube.receiveShadow=true;loopTube.userData.practiceStructure=true;worldGroup.add(loopTube);
+    const loopStripe=new THREE.Mesh(new THREE.TubeGeometry(loopPath,220,5.25,10,false),new THREE.MeshStandardMaterial({color:0xf97316,wireframe:true,roughness:.7}));
+    loopStripe.userData.practiceStructure=true;worldGroup.add(loopStripe);
+    structures.push({x:-29,z:48,type:'loop-entry'},{x:19,z:68,type:'loop-exit'});
+    const signMat=new THREE.MeshStandardMaterial({color:0xf97316,emissive:0x7c2d12,emissiveIntensity:.35});
+    const sign=new THREE.Mesh(new THREE.BoxGeometry(10,1.2,.35),signMat);sign.position.set(-29,5,48);sign.userData.practiceStructure=true;worldGroup.add(sign);
     const coneMat=new THREE.MeshStandardMaterial({color:0xf97316,roughness:.65});
     for(let i=0;i<20;i++){
       const a=i/20*Math.PI*2,cone=new THREE.Mesh(new THREE.ConeGeometry(.55,1.35,8),coneMat);
@@ -1645,19 +1645,33 @@ function updatePlayerPhysics(dt) {
     Sound.crash(Math.abs(fwdSpeed) / 60);
   }
   if(playerCar.jumpCooldown>0)playerCar.jumpCooldown=Math.max(0,playerCar.jumpCooldown-dt);
-  if(activeTrack.jumpRamps?.length&&playerCar.jumpCooldown<=0&&Math.abs(fwdSpeed)>7){
-    const ramp=activeTrack.jumpRamps.find(p=>{const dx=playerCar.pos.x-p.x,dz=playerCar.pos.z-p.z;return dx*dx+dz*dz<p.r*p.r;});
-    if(ramp){
-      const lateralLaunch=playerCar.vel.dot(cl.sample.right);
-      // Take-off imbalance is deterministic: speed, steering and sideways velocity decide the rotation.
-      playerCar.jumpVelocity=Math.max(4,Math.abs(fwdSpeed)*ramp.power);
-      playerCar.airRollRate=THREE.MathUtils.clamp(playerCar.steer*1.25+lateralLaunch*.075,-2.7,2.7);
-      playerCar.airPitchRate=THREE.MathUtils.clamp((ramp.launchPitch||.16)+Math.abs(fwdSpeed)*.004,-.15,.85);
-      playerCar.wasAirborne=true;
-      playerCar.jumpCooldown=1.25;
+  let groundY=cl.sample.p.y, onPhysicalRamp=false, rampExitSpeed=0;
+  if(activeTrack.jumpRamps?.length){
+    for(const ramp of activeTrack.jumpRamps){
+      const dx=playerCar.pos.x-ramp.x,dz=playerCar.pos.z-ramp.z;
+      const localX=dx*Math.cos(ramp.yaw)-dz*Math.sin(ramp.yaw);
+      const localZ=dx*Math.sin(ramp.yaw)+dz*Math.cos(ramp.yaw);
+      if(Math.abs(localX)<=ramp.halfW && localZ>=-ramp.halfL && localZ<=ramp.halfL){
+        const rampY=-.5+(localZ+ramp.halfL)*(ramp.rise/(ramp.length));
+        if(rampY>=groundY-.05){groundY=rampY;onPhysicalRamp=true;}
+      }else if(Math.abs(localX)<=ramp.halfW+1.5 && localZ>ramp.halfL && localZ<ramp.halfL+2.2){
+        rampExitSpeed=Math.max(rampExitSpeed,Math.max(0,fwdSpeed));
+      }
     }
   }
-  const groundY=cl.sample.p.y;
+  // Leaving the raised end of the solid ramp turns its slope and forward speed into a natural take-off.
+  if(!onPhysicalRamp && rampExitSpeed>7 && playerCar.jumpCooldown<=0){
+    const lateralLaunch=playerCar.vel.dot(cl.sample.right);
+    playerCar.jumpVelocity=Math.max(2,rampExitSpeed*.19);
+    playerCar.airRollRate=THREE.MathUtils.clamp(playerCar.steer*1.1+lateralLaunch*.06,-2.5,2.5);
+    playerCar.airPitchRate=THREE.MathUtils.clamp(.12+rampExitSpeed*.003,-.1,.65);
+    playerCar.wasAirborne=true;playerCar.jumpCooldown=.65;
+  }
+  // Separate trampoline trigger; no hidden launch trigger exists under the ramps.
+  if(activeTrack.jumpPads?.length&&playerCar.jumpCooldown<=0&&Math.abs(fwdSpeed)>4){
+    const pad=activeTrack.jumpPads.find(p=>{const dx=playerCar.pos.x-p.x,dz=playerCar.pos.z-p.z;return dx*dx+dz*dz<p.r*p.r;});
+    if(pad){const lateralLaunch=playerCar.vel.dot(cl.sample.right);playerCar.jumpVelocity=Math.max(8,Math.abs(fwdSpeed)*pad.power*.72);playerCar.airRollRate=THREE.MathUtils.clamp(playerCar.steer*1.1+lateralLaunch*.06,-2.5,2.5);playerCar.airPitchRate=.28;playerCar.wasAirborne=true;playerCar.jumpCooldown=1.1;}
+  }
   const airborne=playerCar.jumpVelocity!==0||playerCar.pos.y>groundY+.12;
   if(airborne){
     playerCar.pos.y+=playerCar.jumpVelocity*dt;
@@ -3233,7 +3247,7 @@ setTimeout(()=>ApexLiveOperations.start(),1500);
 lastTime = performance.now();
 animate(lastTime);
 </script>
-<script src="./track-editor.js?v=20270101.25"></script>
-<script src="./apex-features.js?v=20270101.25"></script>
+<script src="./track-editor.js?v=20270101.26"></script>
+<script src="./apex-features.js?v=20270101.26"></script>
 </body>
 </html>
