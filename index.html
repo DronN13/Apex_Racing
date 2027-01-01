@@ -68,6 +68,7 @@
   .hidden { display: none !important; }
 
   #main-menu > div:first-child { position:fixed; top:36px; left:42px; right:auto; z-index:3; text-align:left; transition:left .65s cubic-bezier(.2,.8,.2,1),top .65s cubic-bezier(.2,.8,.2,1),transform .65s cubic-bezier(.2,.8,.2,1); }
+  #car-showroom-panel { display:none !important; }
   #main-menu.showroom-mode { padding:0; background:transparent; z-index:151; pointer-events:none; }
   #main-menu.showroom-mode > div:first-child { top:auto; bottom:22px; left:auto; right:28px; z-index:151; text-align:right; transform:translateY(0); }
   #main-menu.showroom-mode > div:first-child h1 { font-size:30px !important; }
@@ -2438,7 +2439,9 @@ const ApexShop = {
       const panel=root.firstElementChild,heading=panel.querySelector('h2'),close=panel.querySelector('#apex-shop-close'),intro=panel.querySelector('p');
       root.classList.add('apex-shop-showroom');root.style.background='transparent';
       document.getElementById('main-menu')?.classList.add('showroom-mode');
-      heading.textContent='АВТОМОБИЛИ';close.textContent='← НАЗАД';close.style.whiteSpace='nowrap';
+      heading.textContent='АВТОМОБИЛИ';heading.style.marginLeft='44px';
+      const header=panel.querySelector('div:first-child');header.style.position='relative';header.style.paddingTop='2px';
+      close.textContent='←';close.title='Назад';close.setAttribute('aria-label','Назад');close.style.cssText='position:absolute;left:0;top:0;min-width:36px;padding:8px 10px;font-size:20px;z-index:2';
       close.onclick=leaveCarsShowroom;
       const list=grid;list.innerHTML='';
       const prices={apex_gt:0,valkyrie_rs:18000,titan_proto:52000,street_86:9500,muscle_r:14500,rally_x:17000,apex_sprint:6000,euro_gt:26000,track_monster:48000,apex_raptor_suv:34000,apex_trailhawk:29500,apex_cyclone:42000,apex_rallycross:22500,apex_omega:0};
@@ -2476,7 +2479,7 @@ const ApexShop = {
       document.getElementById('main-menu')?.classList.remove('showroom-mode');
       const panel=root.firstElementChild,heading=panel.querySelector('h2'),close=panel.querySelector('#apex-shop-close'),intro=panel.querySelector('p');
       panel.style.cssText='width:min(1080px,96vw);max-height:90vh;overflow:auto;padding:clamp(14px,2.5vw,24px);margin:auto';
-      heading.textContent='МАГАЗИН';close.textContent='✕';close.style.whiteSpace='';close.onclick=()=>{if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }}root.remove();};
+      heading.textContent='МАГАЗИН';heading.style.marginLeft='';panel.querySelector('div:first-child').style.cssText='';close.textContent='✕';close.title='';close.removeAttribute('aria-label');close.style.cssText='';close.onclick=()=>{if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }}root.remove();};
       intro.style.display='';panel.querySelector('#apex-shop-tabs').style.display='flex';preview.style.display='none';
       grid.className='grid-3';grid.style.cssText='';
       renderTab('packs');
