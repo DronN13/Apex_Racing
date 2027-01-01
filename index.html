@@ -1057,8 +1057,17 @@ function buildCarMesh(carDef, cfg) {
   const W = carDef.width, L = carDef.length;
   bodyGroup.position.y = 0.56 + (cfg.suspHeight || 0);
   const bodyStyle=carDef.bodyStyle||'coupe';
-  const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(W, bodyStyle==='suv'||bodyStyle==='jeep'||bodyStyle==='crossover'?0.72:0.48, L * 0.94), paintMat);
-  lowerBody.position.y = bodyStyle==='suv'||bodyStyle==='jeep'||bodyStyle==='crossover'?0.16:0.05; lowerBody.castShadow = true; lowerBody.receiveShadow = true; bodyGroup.add(lowerBody);
+  let lowerBody;
+  if(['suv','jeep','crossover'].includes(bodyStyle)){
+    const shape=new THREE.Shape(),halfW=W*.5,halfH=bodyStyle==='jeep'?.42:.36,r=.18;
+    shape.moveTo(-halfW+r,-halfH);shape.lineTo(halfW-r,-halfH);shape.quadraticCurveTo(halfW,-halfH,halfW,-halfH+r);
+    shape.lineTo(halfW,halfH-r);shape.quadraticCurveTo(halfW,halfH,halfW-r,halfH);
+    shape.lineTo(-halfW+r,halfH);shape.quadraticCurveTo(-halfW,halfH,-halfW,halfH-r);
+    shape.lineTo(-halfW,-halfH+r);shape.quadraticCurveTo(-halfW,-halfH,-halfW+r,-halfH);
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:L*.94,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.10,bevelThickness:.08,curveSegments:8});
+    geo.translate(0,.12,-L*.47);lowerBody=new THREE.Mesh(geo,paintMat);
+  }else{lowerBody=new THREE.Mesh(new THREE.BoxGeometry(W,.48,L*.94),paintMat);lowerBody.position.y=.05;}
+  lowerBody.castShadow=true;lowerBody.receiveShadow=true;bodyGroup.add(lowerBody);
   if(['suv','jeep','crossover'].includes(bodyStyle)){
     const fenderMat=new THREE.MeshStandardMaterial({color:0x111827,roughness:.72,metalness:.18});
     const archRadius=bodyStyle==='jeep'?.53:.47;
@@ -1079,7 +1088,11 @@ function buildCarMesh(carDef, cfg) {
     for(const side of [-1,1]){
       const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,L*.48),trimMat);rail.position.set(side*W*.34,.3+carDef.roofH,.0);bodyGroup.add(rail);
       const step=new THREE.Mesh(new THREE.BoxGeometry(.18,.1,L*.52),chromeMat);step.position.set(side*W*.53,-.1,0);bodyGroup.add(step);
+      const windowTrim=new THREE.Mesh(new THREE.BoxGeometry(.035,.045,L*.34),chromeMat);windowTrim.position.set(side*W*.405,.42+carDef.roofH*.58,-.18);bodyGroup.add(windowTrim);
     }
+    const grilleBars=bodyStyle==='jeep'?7:5;
+    for(let i=0;i<grilleBars;i++){const bar=new THREE.Mesh(new THREE.BoxGeometry(.055,.30,.045),chromeMat);bar.position.set((i-(grilleBars-1)/2)*.13,.02,L*.478);bodyGroup.add(bar);}
+    const bumperGuard=new THREE.Mesh(new THREE.BoxGeometry(W*.9,.14,.22),trimMat);bumperGuard.position.set(0,-.19,L*.48);bodyGroup.add(bumperGuard);
   }
   if(bodyStyle==='supercar'){
     for(const side of [-1,1]){
@@ -2350,7 +2363,7 @@ const ApexShop = {
       const visible=catalog.filter(([cat,id])=>{
         if(owned.has(id))return false;
         if(tab==='packs')return cat==='Эмоции';
-        if(tab==='style')return ['Наклейки','Стёкла','Автомобили'].includes(cat);
+        if(tab==='style')return ['Наклейки','Стёкла'].includes(cat);
         return !['Эмоции','Наклейки','Стёкла'].includes(cat);
       });
       grid.innerHTML=visible.map(([cat,id,name,price])=>{
@@ -3213,6 +3226,15 @@ const ApexLiveOperations=(()=>{
   try{
    const v=await fetch(location.pathname.replace(/[^/]*$/,'')+'version.json?ts='+Date.now(),{cache:'no-store'});
    if(v.ok){const data=await v.json();if(buildVersion===null)buildVersion=data.version;else if(data.version&&data.version!==buildVersion){location.reload();return;}}
+  }catch(_){}
+  try{
+   const id=Auth.account?.id;
+   if(id&&!window.ApexTestMode?.active){
+    const {data,error}=await apexSupabase.from('profiles').select('account_status').eq('id',id).maybeSingle();
+    if(!error&&data&&data.account_status!=='active'){
+     stopped=true;show('Доступ к аккаунту приостановлен администратором.');await apexSupabase.auth.signOut();
+    }
+   }
   }catch(_){}
  }
  function start(){check();setInterval(check,7000);const id=Auth.account?.id;
