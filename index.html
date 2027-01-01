@@ -1252,6 +1252,8 @@ function buildTrack(trackDef) {
   const pts = trackDef.points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
   const segs = 260, width = trackDef.roadWidth;
+  // Track runtime collections must exist before any track-specific objects are added.
+  const colliders = [], checkpoints = [], jumpPads = [], jumpRamps = [], structures = [];
   const gGeo = trackDef.id==='test_park'
     ? new THREE.PlaneGeometry(900,900)
     : new THREE.PlaneGeometry(1400, 1400, 72, 72);
