@@ -211,8 +211,7 @@
     <button class="btn" onclick="UI.openTracks()">🛣️ Выбрать трассу</button>
     <button class="btn" onclick="UI.openCars()">🚗 Выбрать автомобиль</button>
     <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
-    <button class="btn" onclick="ApexFeatures.openShop()">🛒 Магазин улучшений</button>
-    <button class="btn" onclick="ApexFeatures.openEmotes()">😀 Эмоции</button>
+    <button class="btn" onclick="ApexFeatures.openShop()">Магазин</button>
     <button id="admin-menu-button" class="btn btn-primary" style="display:none" onclick="ApexFeatures.openAdmin()">👑 Админ-панель</button>
     <button class="btn" onclick="TrackEditor.open()">🧩 Редактор трасс (эксперимент)</button>
     <button class="btn" onclick="UI.openSettings()">⚙️ Настройки</button>
@@ -2321,8 +2320,8 @@ const ApexShop = {
     catch(e){console.warn('Shop inventory:',e);return null;}
   },
   async buy(item) {
-    try {const data=await this.request('buy',item);window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';else window.ApexSessionData.coins=data.coins;updateCoinCounter();Garage.renderControls();const modal=document.getElementById('apex-shop-modal');if(modal)modal.remove();toast('Покупка успешна! Товар добавлен в инвентарь.');}
-    catch(e){toast(e.message);}
+    try {const data=await this.request('buy',item);window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';else window.ApexSessionData.coins=data.coins;updateCoinCounter();Garage.renderControls();const chip=document.getElementById('account-chip-balance');if(chip)chip.textContent=window.ApexFormatCoins?.()||'';toast('Получено! Товар добавлен в инвентарь.');return true;}
+    catch(e){toast(e.message);return false;}
   },
   async open() {
     if(window.ApexTestMode?.active){toast('Магазин недоступен в тестовом режиме.');return;}
@@ -2352,28 +2351,44 @@ const ApexShop = {
       ['Наклейки','sticker_apex','APEX Motorsport',450],['Наклейки','sticker_turbo','TURBO Drift',450],['Наклейки','sticker_rally','RALLY TEAM',450],['Наклейки','sticker_lightning','Молния',500],['Наклейки','sticker_flames','Пламя',550],['Наклейки','sticker_carbon','Карбон',500],['Наклейки','sticker_warning','WARNING',350],['Наклейки','sticker_checkered','Клетчатый флаг',450],['Наклейки','sticker_neon','Night Runner',650],['Наклейки','sticker_shark','Shark Attack',600],['Наклейки','sticker_skull','Skull Racing',650],['Наклейки','sticker_cyber','Cyber Circuit',950],['Наклейки','sticker_retro','Retro Racing',800],['Наклейки','sticker_stealth','Stealth Carbon',1050],['Наклейки','sticker_sakura','Sakura Drift',900],['Наклейки','sticker_arctic','Arctic Storm',900],['Наклейки','sticker_inferno','Inferno Flames',1000],['Наклейки','sticker_military','Urban Camo',850],['Наклейки','sticker_royal','Royal Gold',1400],['Наклейки','sticker_sponsor','Pro Sponsor Pack',1250],
       ['Эмоции','emoji_neon','Набор Neon Pulse',650],['Эмоции','emoji_drift','Набор Drift Legends',650],['Эмоции','emoji_luxe','Набор Midnight Luxe',900],['Эмоции','emoji_cute','Набор Cute Garage',500],['Эмоции','emoji_meme','Набор Chaos Mode',750],['Эмоции','emoji_champ','Набор Champion Gold',1100]
     ];
-    const root=document.createElement('div');root.id='apex-shop-modal';root.className='overlay active';root.style.zIndex='150';
-    root.innerHTML='<div class="glass" style="width:min(980px,95vw);max-height:88vh;overflow:auto;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="font-racing">МАГАЗИН APEX</h2><button class="btn" id="apex-shop-close">✕</button></div><p style="color:#aab6c8">Товары, автомобили и наборы покупаются за монеты. Купленное остаётся в инвентаре.</p><div id="apex-shop-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="btn btn-active" data-shop-tab="packs">🎁 НАБОРЫ</button><button class="btn" data-shop-tab="parts">⚙️ ДЕТАЛИ</button><button class="btn" data-shop-tab="style">🎨 ВНЕШНИЙ ВИД</button></div><div id="apex-shop-items" class="grid-3"></div></div>';
+    const root=document.createElement('div');root.id='apex-shop-modal';root.className='overlay active';root.style.cssText='z-index:150;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.76);';
+    root.innerHTML='<div class="glass" style="width:min(1080px,96vw);max-height:90vh;overflow:auto;padding:clamp(14px,2.5vw,24px);margin:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2 class="font-racing" style="margin:0">МАГАЗИН</h2><p style="color:#aab6c8;margin:7px 0 0">Выбирай товары, смотри предпросмотр и забирай или покупай улучшения.</p></div><button class="btn" id="apex-shop-close">✕</button></div><div id="apex-shop-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><button class="btn btn-active" data-shop-tab="packs">НАБОРЫ</button><button class="btn" data-shop-tab="parts">ДЕТАЛИ</button><button class="btn" data-shop-tab="style">ВНЕШНИЙ ВИД</button><button class="btn" data-shop-tab="emotions">ЭМОЦИИ</button></div><div id="apex-shop-preview" class="glass" style="padding:14px;margin-bottom:14px;display:none"></div><div id="apex-shop-items" class="grid-3"></div></div>';
     document.body.append(root);
     root.querySelector('#apex-shop-close').onclick=()=>root.remove();
-    const owned=new Set(window.ApexSessionData?.inventory||[]),grid=root.querySelector('#apex-shop-items');
+    const owned=new Set(window.ApexSessionData?.inventory||[]),grid=root.querySelector('#apex-shop-items'),preview=root.querySelector('#apex-shop-preview');
     const tabButtons=[...root.querySelectorAll('[data-shop-tab]')];
+    const groups={
+      packs:['Наборы'],
+      parts:['Двигатели','Аэродинамика','Привод','Кузов','Шины и диски','Подвеска','Выхлоп','Автомобили','Турбонаддув'],
+      style:['Стёкла','Наклейки'],
+      emotions:['Эмоции']
+    };
+    const stickerArt=(id,name)=>'<div style="height:96px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:linear-gradient(135deg,#111827,#263449);display:flex;align-items:center;justify-content:center;overflow:hidden"><span style="font-family:Orbitron, sans-serif;font-weight:900;letter-spacing:2px;color:#f97316;text-shadow:0 2px 14px #ef4444;font-size:clamp(15px,3vw,25px);transform:skew(-9deg);text-align:center;padding:10px">'+name.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</span></div>';
+    const showPreview=item=>{
+      const [cat,id,name,price]=item,has=owned.has(id),admin=['admin','owner'].includes(window.ApexSessionData?.role);
+      preview.style.display='block';
+      const visual=cat==='Наклейки'?stickerArt(id,name):cat==='Стёкла'?'<div style="height:96px;border-radius:12px;background:linear-gradient(90deg,rgba(150,210,255,.10),rgba(40,70,110,.65));border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-weight:900;letter-spacing:2px">ПРЕДПРОСМОТР СТЁКОЛ</div>':'<div style="height:96px;border-radius:12px;background:radial-gradient(ellipse at center,rgba(249,115,22,.22),rgba(15,23,42,.8));border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-family:Orbitron,sans-serif;font-weight:900;letter-spacing:2px;text-align:center"> '+name+' </div>';
+      preview.innerHTML='<div style="display:grid;grid-template-columns:minmax(130px,220px) minmax(0,1fr);gap:14px;align-items:center">'+visual+'<div><small style="color:#f97316">'+cat+'</small><h3 style="margin:6px 0">'+name+'</h3><div style="color:#cbd5e1;margin-bottom:10px">'+(price===0?'Бесплатно':price.toLocaleString('ru-RU')+' монет')+'</div><div style="font-size:12px;color:#aab6c8">'+(has?'Этот товар уже есть в твоём инвентаре.':cat==='Наклейки'?'После получения наклейку можно будет выбрать в настройке внешнего вида машины.':'Выбери товар и подтверди получение или покупку.')+'</div></div></div>';
+    };
     const renderTab=tab=>{
       tabButtons.forEach(b=>b.classList.toggle('btn-active',b.dataset.shopTab===tab));
-      const visible=catalog.filter(([cat,id])=>{
-        if(owned.has(id))return false;
-        if(tab==='packs')return cat==='Эмоции';
-        if(tab==='style')return ['Наклейки','Стёкла'].includes(cat);
-        return !['Эмоции','Наклейки','Стёкла'].includes(cat);
-      });
+      const cats=groups[tab]||[];
+      const visible=catalog.filter(([cat])=>cats.includes(cat));
+      const admin=['admin','owner'].includes(window.ApexSessionData?.role);
       grid.innerHTML=visible.map(([cat,id,name,price])=>{
-        const admin=['admin','owner'].includes(window.ApexSessionData?.role);
-        const label=price===0?'Бесплатно':price.toLocaleString('ru-RU')+' 🪙';
-        return `<article class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px"><small style="color:#f97316">${cat}</small><b>${name}</b><div style="font-size:12px;color:#cbd5e1">${label}</div><button class="btn btn-primary" style="width:100%;margin-top:auto" data-buy="${id}">${admin&&price>0?'ПОЛУЧИТЬ':'КУПИТЬ'}</button></article>`;
-      }).join('')||'<p>В этой вкладке пока нет доступных товаров.</p>';
-      grid.querySelectorAll('[data-buy]').forEach(b=>b.onclick=async()=>{await this.buy(b.dataset.buy);const fresh=new Set(window.ApexSessionData?.inventory||[]);if(document.getElementById('apex-shop-modal'))renderTab(tab);});
+        const has=owned.has(id),label=has?'УЖЕ ПОЛУЧЕНО':(price===0||admin?'ПОЛУЧИТЬ':'КУПИТЬ');
+        return '<article class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0"><small style="color:#f97316">'+cat+'</small><b>'+name+'</b><div style="font-size:12px;color:#cbd5e1">'+(price===0?'Бесплатно':price.toLocaleString('ru-RU')+' монет')+'</div><button class="btn" style="width:100%;margin-top:auto" data-preview="'+id+'">ПРЕДПРОСМОТР</button><button class="btn '+(has?'':'btn-primary')+'" style="width:100%" data-buy="'+id+'" '+(has?'disabled':'')+'>'+label+'</button></article>';
+      }).join('')||'<p>В этой вкладке пока нет товаров.</p>';
+      grid.querySelectorAll('[data-preview]').forEach(b=>b.onclick=()=>{const item=visible.find(x=>x[1]===b.dataset.preview);if(item)showPreview(item);});
+      grid.querySelectorAll('[data-buy]').forEach(b=>b.onclick=async()=>{
+        if(owned.has(b.dataset.buy))return;
+        b.disabled=true;
+        const ok=await this.buy(b.dataset.buy);
+        if(ok){await this.refreshInventory();owned.clear();(window.ApexSessionData?.inventory||[]).forEach(x=>owned.add(x));renderTab(tab);const item=visible.find(x=>x[1]===b.dataset.buy);if(item)showPreview(item);}
+        else b.disabled=false;
+      });
     };
-    tabButtons.forEach(b=>b.onclick=()=>renderTab(b.dataset.shopTab));
+    tabButtons.forEach(b=>b.onclick=()=>{preview.style.display='none';renderTab(b.dataset.shopTab);});
     renderTab('packs');
   }
 };
