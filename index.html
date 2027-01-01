@@ -1537,7 +1537,7 @@ let playerCar = null, aiCars = [], cameraMode = 0;
 const CAM_NAMES = ['Третье лицо', 'Капот', 'Салон', 'Свободная внешняя'];
 const keys = {};
 let raceCfg = { laps: 3, diff: 'medium', weather: 'clear' };
-let raceTimer = 0, lapTimer = 0, currentLap = 1, bestLap = Infinity, checkpointPassed = false;
+let raceTimer = 0, lapTimer = 0, currentLap = 1, bestLap = Infinity, checkpointPassed = false, raceCheckpointCursor = 0;
 let wrongWayTimer = 0, lastCheckpointIdx = 0;
 let lastTime = 0, gYaw = 0.7, gPitch = 0.25, gDist = 7.4, gDragging = false, gLastX = 0, gLastY = 0;
 
@@ -1819,6 +1819,14 @@ function updatePlayerPhysics(dt) {
   playerCar.rpm = Math.min(1, Math.max(0.18, kmh / maxForGear));
   Sound.updateEngine(playerCar.rpm, Mode === 'racing', Math.min(1, Math.abs(latSpeed) / 8 + (handbrake && kmh > 25 ? 0.8 : 0)));
   const curT = cl.sample.t;
+  if (Mode === 'racing' && !raceCfg.practice && activeTrack.checkpoints?.length === 7) {
+    const nextCp = activeTrack.checkpoints[raceCheckpointCursor];
+    if (nextCp && playerCar.lastT < nextCp.t && curT >= nextCp.t) {
+      const checkpointIndex = raceCheckpointCursor;
+      raceCheckpointCursor = (raceCheckpointCursor + 1) % 7;
+      ApexRace.checkpoint(checkpointIndex);
+    }
+  }
   // Track last passed checkpoint for wrong-way teleport
   if (activeTrack.checkpoints) {
     activeTrack.checkpoints.forEach((cp, idx) => {
@@ -1857,8 +1865,22 @@ function updatePlayerPhysics(dt) {
         const tid = activeTrack.def.id;
         if (!Save.bestTimes[tid] || bestLap < Save.bestTimes[tid]) { Save.bestTimes[tid] = bestLap; persistSave(); }
       }
-      if (currentLap >= raceCfg.laps) finishRace();
-      else { currentLap++; lapTimer = 0; toast(`КРУГ ${currentLap} / ${raceCfg.laps}`); Sound.beep(880, 0.22); }
+      const finalLap = currentLap >= raceCfg.laps;
+      ApexRace.completeLap().then(serverResult => {
+        if (!serverResult?.accepted) {
+          finishRace(serverResult || { accepted: false, error: 'Сервер не подтвердил прохождение контрольных точек.' });
+          return;
+        }
+        if (finalLap) {
+          if (serverResult.finished) finishRace(serverResult);
+          else finishRace({ accepted: false, error: 'Сервер не подтвердил завершение гонки.' });
+        } else {
+          currentLap++;
+          lapTimer = 0;
+          toast(`КРУГ ${currentLap} / ${raceCfg.laps}`);
+          Sound.beep(880, 0.22);
+        }
+      });
     }
   }
   playerCar.lastT = curT; playerCar.totalProgress = (currentLap - 1) + curT;
@@ -2091,29 +2113,31 @@ function updateHUD() {
     document.getElementById('tab-rows').innerHTML = r.map((x,i) => `<div style="display:flex; justify-content:space-between; color:${x.isPlayer ? '#f97316' : '#fff'}; font-weight:${x.isPlayer?800:500};"><span>${i+1}. ${x.name}</span><span>${Math.floor(x.prog)+1} кр.</span></div>`).join('');
   }
 }
-function finishRace() {
+function finishRace(serverResult = null) {
   Mode = 'finished'; Sound.updateEngine(0, false, 0);
-  const pos = getRankings().findIndex(x => x.isPlayer) + 1;
-  const payouts = {
-    easy: {1:500, 2:300, 3:150},
-    medium: {1:750, 2:450, 3:225},
-    hard: {1:1000, 2:600, 3:300}
-  };
-  const reward = (payouts[raceCfg.diff] || payouts.medium)[pos] || 0;
-  let rewardText = 'Награда: 0 монет';
-  if (reward > 0) {
-    if (window.ApexSessionData && window.ApexSessionData.verified === true) {
-      rewardText = 'Награда: ожидает начисления сервером';
-    } else {
-      Save.coins = Math.max(0, Number(Save.coins) || 0) + reward;
-      persistSave();
-      rewardText = `Награда: <b style="color:#facc15">+${reward.toLocaleString('ru-RU')} монет</b>`;
-    }
+  const localPos = getRankings().findIndex(x => x.isPlayer) + 1;
+  const verified = serverResult?.accepted === true && serverResult?.finished === true;
+  const reward = verified ? Math.max(0, Number(serverResult.reward) || 0) : 0;
+  if (verified && Number.isFinite(Number(serverResult.coins))) {
+    window.ApexSessionData = window.ApexSessionData || {};
+    window.ApexSessionData.coins = Number(serverResult.coins);
+    if (Auth.account) Auth.account.coins = Number(serverResult.coins);
+    updateCoinCounter();
   }
-  updateCoinCounter();
+  const rewardText = verified
+    ? (reward > 0 ? `Награда: <b style="color:#facc15">+${reward.toLocaleString('ru-RU')} монет</b>` : 'Награда: 0 монет')
+    : 'Результат не подтверждён сервером — монеты не начислены.';
   UI.showOverlay('finish-modal');
-  document.getElementById('f-title').textContent = `${pos} МЕСТО`;
-  document.getElementById('f-stats').innerHTML = `Трасса: <b style="color:#fff">${activeTrack.def.name}</b><br>Общее время: <b style="color:#fff">${fmtTime(raceTimer)}</b><br>Лучший круг: <b style="color:#22c55e">${fmtTime(bestLap)}</b><br>${rewardText}`;
+  document.getElementById('f-title').textContent = verified
+    ? (serverResult.rank ? `${serverResult.rank} МЕСТО` : 'ЗАЕЗД ЗАВЕРШЁН')
+    : 'РЕЗУЛЬТАТ НЕ ПОДТВЕРЖДЁН';
+  const positionText = verified && serverResult.rank
+    ? `Место по времени сервера: <b style="color:#fff">${serverResult.rank}</b><br>`
+    : `Локальная позиция (не влияет на награду): <b style="color:#fff">${localPos}</b><br>`;
+  const errorText = !verified && serverResult?.error
+    ? `<br><span style="color:#fca5a5">${String(serverResult.error).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}</span>`
+    : '';
+  document.getElementById('f-stats').innerHTML = `Трасса: <b style="color:#fff">${activeTrack.def.name}</b><br>Общее время клиента: <b style="color:#fff">${fmtTime(raceTimer)}</b><br>Лучший круг: <b style="color:#22c55e">${fmtTime(bestLap)}</b><br>${positionText}${rewardText}${errorText}`;
 }
 
 const Game = {
@@ -2143,8 +2167,9 @@ const Game = {
     playerCar.pos.copy(s0.p); playerCar.pos.y += 0.1;
     playerCar.yaw = Math.atan2(s0.tan.x, s0.tan.z);
     playerCar.vel.set(0,0,0); playerCar.speed = 0; playerCar.lastT = 0;
-    raceTimer = 0; lapTimer = 0; currentLap = 1; bestLap = Infinity; checkpointPassed = false;
+    raceTimer = 0; lapTimer = 0; currentLap = 1; bestLap = Infinity; checkpointPassed = false; raceCheckpointCursor = 0;
     Mode = 'countdown'; applyWeather(raceCfg.weather);
+    if (!raceCfg.practice) ApexRace.start();
     document.getElementById('h-weather-lbl').textContent = 'Погода: ' + (raceCfg.weather === 'rain' ? 'Дождь' : raceCfg.weather === 'cloudy' ? 'Облачно' : 'Ясно');
     if (Save.showHud) document.getElementById('hud').classList.remove('hidden');
     const sl = document.getElementById('start-lights');
@@ -2768,6 +2793,67 @@ window.addEventListener('resize', () => { camera.aspect = window.innerWidth / wi
 const SUPABASE_URL='https://omtzalittmvpgbbwmxds.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_3GgQEPrWBPn4KCJdNlRsKA_oZKtvlyK';
 const apexSupabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}});
+const ApexRace = {
+  sessionId: null,
+  queue: Promise.resolve(null),
+  failed: false,
+  async request(action, extra = {}) {
+    const { data: { session } } = await apexSupabase.auth.getSession();
+    if (!session) throw new Error('Нет активной серверной сессии аккаунта.');
+    const response = await fetch(SUPABASE_URL + '/functions/v1/apex-race', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_PUBLISHABLE_KEY,
+        'Authorization': 'Bearer ' + session.access_token
+      },
+      body: JSON.stringify({ action, ...extra })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Сервер отклонил событие гонки.');
+    return result;
+  },
+  start() {
+    this.sessionId = null;
+    this.failed = false;
+    this.queue = this.request('start', {
+      track_id: activeTrack?.def?.id || Save.trackId,
+      laps: raceCfg.laps,
+      difficulty: raceCfg.diff,
+      room_id: Multiplayer.room?.id || null
+    }).then(result => {
+      this.sessionId = result.race_session_id;
+      return result;
+    }).catch(error => {
+      this.failed = true;
+      toast('Серверная проверка гонки не запустилась: ' + error.message);
+      return null;
+    });
+    return this.queue;
+  },
+  checkpoint(index) {
+    this.queue = this.queue.then(async () => {
+      if (this.failed || !this.sessionId) throw new Error('Нет подтверждённой серверной сессии гонки.');
+      return this.request('checkpoint', { race_session_id: this.sessionId, checkpoint: index });
+    }).catch(error => {
+      if (!this.failed) toast('Контрольная точка отклонена сервером: ' + error.message);
+      this.failed = true;
+      return null;
+    });
+    return this.queue;
+  },
+  completeLap() {
+    this.queue = this.queue.then(async () => {
+      if (this.failed || !this.sessionId) throw new Error('Нет подтверждённой серверной сессии гонки.');
+      const response = await this.request('lap', { race_session_id: this.sessionId });
+      return response.result;
+    }).catch(error => {
+      this.failed = true;
+      return { accepted: false, error: error.message };
+    });
+    return this.queue;
+  }
+};
 const ApexPrivateAssets={
  async getSignedUrl(path){
   const {data}=await apexSupabase.auth.getSession();if(!data.session)throw new Error('Требуется вход в аккаунт.');
