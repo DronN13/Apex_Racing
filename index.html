@@ -438,10 +438,10 @@
         <button class="btn" id="drv-RWD" onclick="Garage.setProp('drivetrain','RWD'); Garage.renderControls();">RWD</button>
         <button class="btn" id="drv-AWD" onclick="Garage.setProp('drivetrain','AWD'); Garage.renderControls();">AWD</button>
       </div>
-      <label class="field-label">Высота подвески (<span id="g-height-val">0</span>)</label>
-      <input type="range" id="g-height" min="-0.12" max="0.14" step="0.02" oninput="Garage.setProp('suspHeight', parseFloat(this.value))" />
-      <label class="field-label">Жёсткость подвески (<span id="g-stiff-val">50%</span>)</label>
-      <input type="range" id="g-stiff" min="0.5" max="1.8" step="0.1" oninput="Garage.setProp('suspStiff', parseFloat(this.value))" />
+      <div id="g-susp-height-wrap" style="display:none"><label class="field-label">Высота подвески (<span id="g-height-val">0</span>)</label>
+      <input type="range" id="g-height" min="-0.12" max="0.14" step="0.02" oninput="Garage.setProp('suspHeight', parseFloat(this.value))" /></div>
+      <div id="g-susp-stiff-wrap" style="display:none"><label class="field-label">Жёсткость подвески (<span id="g-stiff-val">50%</span>)</label>
+      <input type="range" id="g-stiff" min="0.5" max="1.8" step="0.1" oninput="Garage.setProp('suspStiff', parseFloat(this.value))" /></div>
     </div>
 
     <div id="gtab-editor" class="hidden">
@@ -2090,6 +2090,8 @@ const Garage = {
     const req=required[k]?.[v];
     if(req&&!ownedNow.has(req)){toast('Сначала купи эту деталь в магазине.');this.renderControls();return;}
     if(k==='exhaustOffset'&&!ownedNow.has('exhaust_offset')){toast('Сначала купи регулировку выхлопа.');this.renderControls();return;}
+    if(k==='suspHeight'&&!ownedNow.has('suspension_height')){toast('Сначала купи настройку высоты подвески.');this.renderControls();return;}
+    if(k==='suspStiff'&&!ownedNow.has('suspension_stiffness')){toast('Сначала купи настройку жёсткости подвески.');this.renderControls();return;}
     if (k === 'mapMarkerColor' && !(window.ApexSessionData && window.ApexSessionData.verified === true && ['admin','owner'].includes(window.ApexSessionData.role))) {
       toast('Менять цвет точки может только администратор.');
       return;
@@ -2157,20 +2159,20 @@ const Garage = {
     filterOwned('g-rear-bumper',{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser',race:'bumper_rear_race'},'stock');
     filterOwned('g-exhaust',{dual:'exhaust_dual',quad:'exhaust_quad',center:'exhaust_center'},'dual');
     filterOwned('g-tint',{none:'tint_none',light:'tint_light',medium:'tint_medium',dark:'tint_dark'},'none');
+    document.getElementById('g-susp-height-wrap').style.display=owned.has('suspension_height')?'block':'none';document.getElementById('g-susp-stiff-wrap').style.display=owned.has('suspension_stiffness')?'block':'none';
     const exhaustOffsetOwned=owned.has('exhaust_offset');document.getElementById('g-exhaust-offset-wrap').style.display=exhaustOffsetOwned?'block':'none';
     const summary=document.getElementById('g-decals-summary');if(summary)summary.textContent='Наклеек на кузове: '+(Save.decals||[]).length;
-    document.getElementById('g-engines').innerHTML = Object.entries(ENGINES).map(([k,e]) => {
-      const item='engine_'+k.toLowerCase(), unlocked=owned.has(item), selected=Save.engine===k;
-      return `<button class="btn ${selected?'btn-active':''}" style="justify-content:space-between;" ${unlocked?`onclick="Garage.setProp('engine','${k}'); Garage.renderControls();"`:'disabled'}><span><b>${e.name}</b> ${unlocked?'':'🔒 '+e.price.toLocaleString('ru-RU')+' монет'}</span><span style="font-size:12px;color:#cbd5e1;">${e.hp} л.с. • ${e.maxSpeed} км/ч</span></button>`;
-    }).join('');
+    document.getElementById('g-engines').innerHTML = Object.entries(ENGINES).filter(([k])=>owned.has('engine_'+k.toLowerCase())).map(([k,e]) => {
+      const selected=Save.engine===k;
+      return `<button class="btn ${selected?'btn-active':''}" style="justify-content:space-between;" onclick="Garage.setProp('engine','${k}'); Garage.renderControls();"><span><b>${e.name}</b></span><span style="font-size:12px;color:#cbd5e1;">${e.hp} л.с. • ${e.maxSpeed} км/ч</span></button>`;
+    }).join('')||'<span style="color:#94a3b8">Нет купленных двигателей.</span>';
     const spoilerPrices={none:0,small:1200,medium:2800,large:5000,gt:8000,active:15000};
-    document.getElementById('g-spoilers').innerHTML = Object.entries(SPOILERS).map(([k,sp]) => {
-      const unlocked=owned.has('spoiler_'+k),price=spoilerPrices[k]||0;
-      return `<button class="btn ${Save.spoiler===k?'btn-active':''}" style="justify-content:space-between;" ${unlocked?`onclick="Garage.setProp('spoiler','${k}'); Garage.renderControls();"`:'disabled'}><span>${sp.name} ${unlocked?'':'🔒 '+price.toLocaleString('ru-RU')+' монет'}</span><span style="font-size:12px;color:#cbd5e1;">Прижим +${Math.round(sp.downforce*100)}%</span></button>`;
-    }).join('');
+    document.getElementById('g-spoilers').innerHTML = Object.entries(SPOILERS).filter(([k])=>owned.has('spoiler_'+k)).map(([k,sp]) => {
+      return `<button class="btn ${Save.spoiler===k?'btn-active':''}" style="justify-content:space-between;" onclick="Garage.setProp('spoiler','${k}'); Garage.renderControls();"><span>${sp.name}</span><span style="font-size:12px;color:#cbd5e1;">Прижим +${Math.round(sp.downforce*100)}%</span></button>`;
+    }).join('')||'<span style="color:#94a3b8">Нет купленных спойлеров.</span>';
     document.getElementById('g-body-colors').innerHTML = BODY_COLORS.map(c => `<div class="swatch ${Save.bodyColor===c?'active':''}" style="background:${c}" onclick="Garage.setProp('bodyColor','${c}'); Garage.renderControls();"></div>`).join('');
     document.getElementById('g-rim-colors').innerHTML = RIM_COLORS.map(c => `<div class="swatch ${Save.rimColor===c?'active':''}" style="background:${c}" onclick="Garage.setProp('rimColor','${c}'); Garage.renderControls();"></div>`).join('');
-    ['FWD','RWD','AWD'].forEach(d => document.getElementById('drv-'+d).classList.toggle('btn-active', Save.drivetrain === d));
+    ['FWD','RWD','AWD'].forEach(d => {const el=document.getElementById('drv-'+d),item='drive_'+d.toLowerCase();el.style.display=owned.has(item)?'none':'none';el.style.display=owned.has(item)?'':'none';el.classList.toggle('btn-active', Save.drivetrain === d);});
   },
   updateStats() {
     const s = getCarStats();
