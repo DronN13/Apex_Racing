@@ -119,8 +119,11 @@
           const label=document.createElement('span');label.style.cssText='font-size:12px;overflow-wrap:anywhere';label.textContent=(asset.path.includes('/stickers/')?'Наклейка · ':asset.path.includes('/parts/')?'3D-деталь · ':'Файл · ')+asset.path.split('/').pop()+' · '+(asset.enabled?'Опубликован':'Черновик');
           const actions=document.createElement('span');actions.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
           const toggle=document.createElement('button');toggle.className='btn';toggle.textContent=asset.enabled?'СНЯТЬ':'ОПУБЛИКОВАТЬ';toggle.onclick=async()=>{try{await ApexPrivateAssets.manage(asset.enabled?'unpublish':'publish',asset.path);await refresh();}catch(e){status.textContent=e.message;}};
+          const replace=document.createElement('button');replace.className='btn';replace.textContent='ЗАМЕНИТЬ ФАЙЛ';
+          const fileInput=document.createElement('input');fileInput.type='file';fileInput.style.display='none';fileInput.accept=asset.path.includes('/stickers/')?'.png,.jpg,.jpeg,.webp':'.glb,.gltf';fileInput.onchange=async()=>{const file=fileInput.files?.[0];if(!file)return;if(file.size>12*1024*1024){status.textContent='Максимальный размер файла — 12 МБ.';return;}try{status.textContent='Заменяю файл...';await ApexPrivateAssets.upload(asset.path,file);await ApexPrivateAssets.manage('publish',asset.path);status.textContent='Файл заменён.';await refresh();}catch(e){status.textContent=e.message;}};
+          replace.onclick=()=>fileInput.click();
           const del=document.createElement('button');del.className='btn';del.textContent='УДАЛИТЬ';del.style.background='#7f1d1d';del.onclick=async()=>{if(!confirm('Удалить файл '+asset.path+'?'))return;try{await ApexPrivateAssets.manage('delete',asset.path);await refresh();}catch(e){status.textContent=e.message;}};
-          actions.append(toggle,del);row.append(label,actions);list.append(row);
+          actions.append(toggle,replace,del);row.append(label,fileInput,actions);list.append(row);
         });
         if(!list.children.length)list.textContent='Файлов пока нет.';
       }catch(e){list.textContent=e.message;}
