@@ -689,7 +689,7 @@ const TRACKS = [
   { id:'monaco_city', name:'Monaco Night Circuit', country:'Монако', desc:'Ночной городской маршрут среди небоскрёбов, подсветки и узких поворотов.', roadWidth:15, lengthLabel:'3.1 км', skyColor:0x111827, fogColor:0x334155, groundColor:0x202b38, treeDensity:0.08, points:[[0,0,-190],[85,0,-210],[150,1,-170],[175,2,-80],[135,1,-10],[190,0,55],[150,1,145],[60,2,190],[-20,1,150],[-95,0,205],[-180,2,145],[-195,1,50],[-130,0,-5],[-165,1,-100],[-90,0,-175]] },
   { id:'desert_run', name:'Dubai Desert Run', country:'ОАЭ', desc:'Быстрая пустынная трасса с длинными прямыми, песчаными дюнами и резкими связками.', roadWidth:18, lengthLabel:'4.2 км', skyColor:0xf0b56b, fogColor:0xe9c18b, groundColor:0x9a7547, treeDensity:0.02, points:[[0,0,-260],[170,1,-250],[280,2,-160],[300,0,-20],[245,1,130],[120,3,250],[-30,2,280],[-190,0,220],[-285,1,100],[-300,2,-70],[-210,1,-210],[-80,0,-270]] },
   { id:'alpine_ridge', name:'Alpine Ridge', country:'Швейцария', desc:'Горный серпантин с высотными перепадами, каменными склонами и панорамными виражами.', roadWidth:15, lengthLabel:'3.7 км', skyColor:0x8db9e8, fogColor:0xb2c9df, groundColor:0x526b48, treeDensity:0.55, points:[[0,0,-260],[120,12,-220],[215,28,-140],[245,40,-35],[190,48,70],[90,38,155],[-10,22,240],[-125,8,255],[-220,18,175],[-260,32,60],[-215,25,-65],[-130,8,-190]] },
-  { id:'test_park', name:'Apex Test Park', country:'Тестовая площадка', desc:'Широкая испытательная зона с трамплинами, ускорителями, конусами и препятствиями.', roadWidth:30, lengthLabel:'Свободная площадка', skyColor:0x7da6c9, fogColor:0x9fb8cc, groundColor:0x53634a, treeDensity:0.04, points:[[0,0,-230],[160,0,-230],[245,0,-130],[245,0,60],[160,0,220],[0,0,245],[-165,0,220],[-250,0,70],[-245,0,-120],[-150,0,-230]] }
+  { id:'test_park', name:'Apex Test Park', country:'Тестовая площадка', desc:'Большая свободная испытательная арена с рампами и кольцами.', roadWidth:320, lengthLabel:'Свободная арена', skyColor:0x7da6c9, fogColor:0x9fb8cc, groundColor:0x53634a, treeDensity:0, points:[[-150,0,-150],[150,0,-150],[150,0,150],[-150,0,150]] }
 ]; 
 
 const DEFAULT_SAVE = {
@@ -1496,6 +1496,7 @@ function buildTrack(trackDef) {
   if(trackDef.id==='test_park'){
     [34,88,150,210].forEach((idx,n)=>{
       const sm=samples[idx],group=new THREE.Group();group.position.copy(sm.p);group.lookAt(sm.p.clone().add(sm.tan));
+      group.userData.practiceStructure=true;
       const rampMat=new THREE.MeshStandardMaterial({color:n%2?0xf97316:0x64748b,metalness:.18,roughness:.82});
       const ramp=new THREE.Mesh(new THREE.BoxGeometry(15,1.1,15),rampMat);
       ramp.position.set(0,.45,0);ramp.rotation.x=-0.24;ramp.castShadow=true;ramp.receiveShadow=true;group.add(ramp);
@@ -1513,12 +1514,21 @@ function buildTrack(trackDef) {
     for(let i=0;i<24;i++){
       const sm=samples[18+i*9];const side=i%2?1:-1;
       const cone=new THREE.Mesh(new THREE.ConeGeometry(.65,1.6,8),coneMat);
-      cone.position.copy(sm.p).addScaledVector(sm.right,side*(width*.5-3));cone.position.y+=.85;worldGroup.add(cone);
+      cone.position.copy(sm.p).addScaledVector(sm.right,side*(width*.5-3));cone.position.y+=.85;cone.userData.practiceStructure=true;worldGroup.add(cone);
     }
     for(let i=0;i<8;i++){
       const sm=samples[12+i*28];const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.8,.8,1.7,12),new THREE.MeshStandardMaterial({color:0xfacc15,roughness:.7}));
-      barrel.position.copy(sm.p).addScaledVector(sm.right,(i%2?1:-1)*(width*.5-5));barrel.position.y+=.9;worldGroup.add(barrel);
+      barrel.position.copy(sm.p).addScaledVector(sm.right,(i%2?1:-1)*(width*.5-5));barrel.position.y+=.9;barrel.userData.practiceStructure=true;worldGroup.add(barrel);
       colliders.push({x:barrel.position.x,z:barrel.position.z,r:1.0});
+    }
+    for(let i=0;i<3;i++){
+      const hoopGroup=new THREE.Group();hoopGroup.position.set(-70+i*70,0,-25+(i%2)*65);
+      const hoop=new THREE.Mesh(new THREE.TorusGeometry(10,1.15,14,48),new THREE.MeshStandardMaterial({color:0xf97316,metalness:.28,roughness:.55}));
+      hoop.rotation.y=Math.PI/2;hoop.position.y=10.5;hoop.castShadow=true;hoopGroup.add(hoop);
+      const supportMat=new THREE.MeshStandardMaterial({color:0x475569,roughness:.8});
+      for(const side of [-1,1]){const support=new THREE.Mesh(new THREE.BoxGeometry(1.4,10,1.4),supportMat);support.position.set(side*10,5.1,0);hoopGroup.add(support);}
+      hoopGroup.userData.practiceStructure=true;worldGroup.add(hoopGroup);
+      structures.push({x:hoopGroup.position.x,z:hoopGroup.position.z,type:'loop'});
     }
   }
   if(trackDef.id==='monaco_city'){
@@ -1536,6 +1546,9 @@ function buildTrack(trackDef) {
         if(i%40===8){const lamp=new THREE.PointLight(0x60a5fa,1.2,38);lamp.position.set(pos.x,h+5,pos.z);worldGroup.add(lamp);}
       }
     }
+  }
+  if(trackDef.id==='test_park'){
+    worldGroup.children.forEach(obj=>{obj.visible=(obj===ground)||obj.userData.practiceStructure===true;});
   }
   activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, jumpPads, jumpRamps, structures, length: curve.getLength() };
 }
@@ -1732,7 +1745,7 @@ function updatePlayerPhysics(dt) {
   const cl = findClosestSample(playerCar.pos);
   const rel = playerCar.pos.clone().sub(cl.sample.p);
   const lateralOffset = rel.dot(cl.sample.right);
-  const maxLat = activeTrack.width * 0.5 + 0.3;
+  const maxLat = raceCfg.practice ? 230 : activeTrack.width * 0.5 + 0.3;
   if (Math.abs(lateralOffset) > maxLat) {
     playerCar.pos.addScaledVector(cl.sample.right, -Math.sign(lateralOffset) * (Math.abs(lateralOffset) - maxLat));
     // Soft track edge: progressively bleed speed instead of a sticky-wall stop.
@@ -2089,10 +2102,12 @@ function drawMinimap() {
   const ox=(w-spanX*scale)/2, oy=(h-spanZ*scale)/2;
   const tx=x=>ox+(x-minX)*scale, tz=z=>oy+(z-minZ)*scale;
   const path=()=>{ctx.beginPath();activeTrack.samples.forEach((p,i)=>i?ctx.lineTo(tx(p.p.x),tz(p.p.z)):ctx.moveTo(tx(p.p.x),tz(p.p.z)));ctx.closePath();};
-  path();ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=13;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
-  path();ctx.strokeStyle='#aab4bd';ctx.lineWidth=9;ctx.stroke();
-  path();ctx.strokeStyle='#4b5563';ctx.lineWidth=6;ctx.stroke();
-  path();ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
+  if(!raceCfg.practice){
+    path();ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=13;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+    path();ctx.strokeStyle='#aab4bd';ctx.lineWidth=9;ctx.stroke();
+    path();ctx.strokeStyle='#4b5563';ctx.lineWidth=6;ctx.stroke();
+    path();ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
+  }
   const marker=(x,z,label,color,r=5)=>{const px=tx(x),py=tz(z);ctx.save();ctx.shadowColor=color;ctx.shadowBlur=8;ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=1.5;ctx.strokeStyle='#f8fafc';ctx.stroke();if(label!==null){ctx.font='bold 8px Inter,Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(String(label),px,py);}ctx.restore();};
   const s0=activeTrack.samples[0];
   if(!raceCfg.practice){
@@ -2197,8 +2212,8 @@ const Game = {
     buildTrack(getTrackDef(Save.trackId));
     createPlayerEntity(); if(raceCfg.practice){aiCars.forEach(a=>scene.remove(a.mesh.root));aiCars=[];}else createAIEntities();
     const s0 = activeTrack.samples[0];
-    playerCar.pos.copy(s0.p); playerCar.pos.y += 0.1;
-    playerCar.yaw = Math.atan2(s0.tan.x, s0.tan.z);
+    if(raceCfg.practice){playerCar.pos.set(0,0.1,0);playerCar.yaw=0;}
+    else {playerCar.pos.copy(s0.p);playerCar.pos.y += 0.1;playerCar.yaw = Math.atan2(s0.tan.x, s0.tan.z);}
     playerCar.vel.set(0,0,0); playerCar.speed = 0; playerCar.lastT = 0;
     raceTimer = 0; lapTimer = 0; currentLap = 1; bestLap = Infinity; checkpointPassed = false; raceCheckpointCursor = 0;
     Mode = 'countdown'; applyWeather(raceCfg.weather);
