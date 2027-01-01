@@ -2206,15 +2206,8 @@ const Multiplayer={
   await this.enterRoom(data);
  },
  async joinRoom(room){
-  const {data:existing,error:lookupError}=await apexSupabase.from('room_members').select('user_id').eq('room_id',room.id).eq('user_id',Auth.account.id).maybeSingle();
-  if(lookupError){this.status('Не удалось проверить комнату: '+lookupError.message);return;}
-  if(!existing){
-   const {count,error:countError}=await apexSupabase.from('room_members').select('user_id',{count:'exact',head:true}).eq('room_id',room.id);
-   if(countError){this.status('Не удалось проверить места: '+countError.message);return;}
-   if(count>=Number(room.max_players||8)){this.status('Комната заполнена.');return;}
-   const {error}=await apexSupabase.from('room_members').insert({room_id:room.id,user_id:Auth.account.id});
-   if(error&&!String(error.message).toLowerCase().includes('duplicate key')){this.status('Не удалось войти: '+error.message);return;}
-  }
+  const {error}=await apexSupabase.from('room_members').insert({room_id:room.id,user_id:Auth.account.id});
+  if(error&&!String(error.message).toLowerCase().includes('duplicate key')){this.status(error.message.includes('Комната заполнена')?'Комната заполнена.':error.message.includes('Заезд уже начался')?'Заезд уже начался.':'Не удалось войти: '+error.message);return;}
   await this.enterRoom(room);
  },
  async enterRoom(room){
@@ -2246,6 +2239,8 @@ const Multiplayer={
   if(!this.channel)return;const players=Object.values(this.channel.presenceState()).flat();const list=document.getElementById('mp-player-list');list.innerHTML='';
   players.forEach(p=>{const row=document.createElement('div');row.className='glass';row.style.cssText='padding:9px 12px;font-size:13px;';row.textContent=(p.username||'Гонщик')+(p.userId===this.room.host_id?' · СОЗДАТЕЛЬ':'')+(p.ready?' · ГОТОВ':'')+(p.voice?(p.muted?' · 🎙️ без звука':' · 🎙️ голос включён'):'');list.append(row);});
   document.getElementById('mp-room-info').textContent='Игроков онлайн: '+players.length+'/'+this.room.max_players+' · Трасса: '+this.room.track_id;
+  const activeIds=new Set(players.map(p=>p.userId));
+  for(const [id,remote] of this.remoteCars){if(!activeIds.has(id)){scene.remove(remote.mesh.root);this.remoteCars.delete(id);}}
   this.syncVoicePeers(players);
  },
  async toggleReady(){this.ready=!this.ready;await this.updatePresence();if(this.channel)await this.channel.send({type:'broadcast',event:'lobby-refresh',payload:{}});},
