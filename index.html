@@ -1359,7 +1359,29 @@ function buildTrack(trackDef) {
     gPos.setY(i, trackDef.id==='test_park' ? -0.5 : getTerrainY(gx, gz));
   }
   gGeo.computeVertexNormals();
+  // Create the terrain mesh before adding track-specific structures.
+  // The previous code referenced "ground" in the test-park visibility filter
+  // without ever declaring or adding this mesh, which stopped practice mode.
   let groundTexture;
+  if(trackDef.id==='test_park'){
+    const tileCanvas=document.createElement('canvas');tileCanvas.width=512;tileCanvas.height=512;
+    const tileCtx=tileCanvas.getContext('2d');const tile=32;
+    for(let y=0;y<512;y+=tile)for(let x=0;x<512;x+=tile){
+      tileCtx.fillStyle=((x/tile+y/tile)%2===0)?'#f8fafc':'#e2e8f0';
+      tileCtx.fillRect(x,y,tile,tile);
+    }
+    tileCtx.strokeStyle='rgba(71,85,105,.28)';tileCtx.lineWidth=2;
+    for(let p=0;p<=512;p+=tile){tileCtx.beginPath();tileCtx.moveTo(p,0);tileCtx.lineTo(p,512);tileCtx.stroke();tileCtx.beginPath();tileCtx.moveTo(0,p);tileCtx.lineTo(512,p);tileCtx.stroke();}
+    groundTexture=new THREE.CanvasTexture(tileCanvas);groundTexture.colorSpace=THREE.SRGBColorSpace;
+    groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(1,1);
+  }
+  const groundMaterial=new THREE.MeshStandardMaterial({
+    color:trackDef.id==='test_park'?0xffffff:0x526b45,
+    map:groundTexture||null,roughness:.92,metalness:0
+  });
+  const ground=new THREE.Mesh(gGeo,groundMaterial);
+  ground.receiveShadow=true;ground.userData.practiceGround=true;
+  worldGroup.add(ground);
   if(trackDef.id==='test_park'){
     // Flat stunt arena with true sloped ramp meshes, a separate trampoline and a shaped loop.
     const rampMat=new THREE.MeshStandardMaterial({color:0xf97316,metalness:.12,roughness:.72});
@@ -1443,7 +1465,7 @@ function buildTrack(trackDef) {
     }
   }
   if(trackDef.id==='test_park'){
-    worldGroup.children.forEach(obj=>{obj.visible=(obj===ground)||obj.userData.practiceStructure===true;});
+    worldGroup.children.forEach(obj=>{obj.visible=(obj===ground)||obj.userData.practiceGround===true||obj.userData.practiceStructure===true;});
   }
   activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, jumpPads, jumpRamps, structures, length: curve.getLength() };
 }
