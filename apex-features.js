@@ -212,7 +212,7 @@
     if(e.code==='KeyI'&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){e.preventDefault();openEmotes();}
     if(e.code==='KeyQ'&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){admin();}
   });
-  const updateTouch=()=>{let racing=false;try{racing=Mode==='racing'||Mode==='countdown';}catch(_){}touch.classList.toggle('af-racing',racing);};
+  const updateTouch=()=>{touch.classList.remove('af-racing');};
   setInterval(updateTouch,350);
   window.addEventListener('blur',()=>touch.querySelectorAll('[data-key]').forEach(b=>press(b.dataset.key,false)));
 })();
