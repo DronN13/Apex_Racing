@@ -1062,36 +1062,6 @@ function buildCarMesh(carDef, cfg) {
     const shape=new THREE.Shape(),halfW=W*.5,halfH=bodyStyle==='jeep'?.42:.36,r=.18;
     shape.moveTo(-halfW+r,-halfH);shape.lineTo(halfW-r,-halfH);shape.quadraticCurveTo(halfW,-halfH,halfW,-halfH+r);
     shape.lineTo(halfW,halfH-r);shape.quadraticCurveTo(halfW,halfH,halfW-r,halfH);
-    shape.lineTo(-halfW+r,halfH);shape.quadraticCurveTo(-halfW,halfH, -halfW,halfH-r);
-    shape.lineTo(-halfW,-halfH+r);shape.quadraticCurveTo(-halfW,-halfH,-halfW+r,-halfH);
-    const geo=new THREE.ExtrudeGeometry(shape,{depth:L*.94,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.12,bevelThickness:.09,curveSegments:12});
-    geo.translate(0,.12,-L*.47);lowerBody=new THREE.Mesh(geo,paintMat);
-  }else{
-    // Sculpted multi-section body shell: narrow nose, wide shoulders and tapered tail.
-    const sections=[
-      {z:-L*.50,w:W*.70,b:-.20,t:.06,tw:W*.48},
-      {z:-L*.40,w:W*.88,b:-.21,t:.22,tw:W*.66},
-      {z:-L*.22,w:W*.98,b:-.22,t:.31,tw:W*.72},
-      {z:L*.12,w:W*.96,b:-.22,t:.34,tw:W*.72},
-      {z:L*.34,w:W*.86,b:-.20,t:.27,tw:W*.64},
-      {z:L*.50,w:W*.68,b:-.17,t:.12,tw:W*.48}
-    ];
-    const ring=(q)=>[[-q.w*.40,q.b],[q.w*.40,q.b],[q.w*.50,q.b+.09],[q.w*.48,q.t-.08],[q.tw*.5,q.t],[-q.tw*.5,q.t],[-q.w*.48,q.t-.08],[-q.w*.50,q.b+.09]];
-    const verts=[],indices=[];
-    sections.forEach(q=>ring(q).forEach(([x,y])=>verts.push(x,y,q.z)));
-    for(let j=0;j<sections.length-1;j++)for(let k=0;k<8;k++){
-      const a=j*8+k,b=j*8+(k+1)%8,c=(j+1)*8+(k+1)%8,d=(j+1)*8+k;
-      indices.push(a,b,d,b,c,d);
-    }
-    for(let k=1;k<7;k++){indices.push(0,k+1,k);const o=(sections.length-1)*8;indices.push(o,o+k,o+k+1);}
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals();
-    lowerBody=new THREE.Mesh(geo,paintMat);lowerBody.material.side=THREE.DoubleSide;
-  }
-  lowerBody.castShadow=true;lowerBody.receiveShadow=true;bodyGroup.add(lowerBody);
-  if(['suv','jeep','crossover'].includes(bodyStyle)){
-    const shape=new THREE.Shape(),halfW=W*.5,halfH=bodyStyle==='jeep'?.42:.36,r=.18;
-    shape.moveTo(-halfW+r,-halfH);shape.lineTo(halfW-r,-halfH);shape.quadraticCurveTo(halfW,-halfH,halfW,-halfH+r);
-    shape.lineTo(halfW,halfH-r);shape.quadraticCurveTo(halfW,halfH,halfW-r,halfH);
     shape.lineTo(-halfW+r,halfH);shape.quadraticCurveTo(-halfW,halfH,-halfW,halfH-r);
     shape.lineTo(-halfW,-halfH+r);shape.quadraticCurveTo(-halfW,-halfH,-halfW+r,-halfH);
     const geo=new THREE.ExtrudeGeometry(shape,{depth:L*.94,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.10,bevelThickness:.08,curveSegments:8});
