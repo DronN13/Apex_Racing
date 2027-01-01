@@ -2039,6 +2039,8 @@ function animate(now) {
   lastTime = now;
   if (Mode === 'racing') { raceTimer += dt; lapTimer += dt; updatePlayerPhysics(dt); updateAI(dt); updateHUD(); if (Multiplayer.room && !Multiplayer.sendTimer) Multiplayer.startSync(); }
   updateCamera(dt);
+  if(playerCar?.nameTag)playerCar.nameTag.visible=Mode==='racing'&&!!(Multiplayer.room||window.ApexTestMode?.active);
+  for(const remote of Multiplayer.remoteCars.values())if(remote.nameTag)remote.nameTag.visible=Mode==='racing';
   renderer.render(scene, camera);
 }
 
@@ -2060,6 +2062,7 @@ const ApexShop = {
     catch(e){toast(e.message);}
   },
   async open() {
+    if(window.ApexTestMode?.active){toast('Магазин недоступен в тестовом режиме.');return;}
     const data=await this.refreshInventory();
     const catalog=[
       ['Двигатели','engine_v2','V2 Eco — 100 км/ч',0],['Двигатели','engine_v4','V4 Sport — 155 км/ч',2500],['Двигатели','engine_v6','V6 Twin — 205 км/ч',6000],['Двигатели','engine_v8','V8 Race — 255 км/ч',12000],['Двигатели','engine_v10','V10 GT — 300 км/ч',22000],['Двигатели','engine_v12','V12 Hyper — 340 км/ч',40000],
@@ -2652,7 +2655,7 @@ const Auth={
   }
  },
  enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(this.account.role)?'inline-flex':'none';updateCoinCounter();UI.showMainMenu();},
- async logout(){if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
+ async logout(){if(window.ApexTestMode?.active){window.ApexTestMode.stop();return;}if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
  isLoggedIn(){return !!this.account;}
 };
 window.ApexTestMode={
