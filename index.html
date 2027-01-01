@@ -2787,6 +2787,7 @@ const ApexPresence = (() => {
       const event=data[0];
       toast(event.action==='ban'?'Твой аккаунт заблокирован.':'Администратор отключил тебя от игры.');
       stop();
+      if(Multiplayer.room)await Multiplayer.leaveRoom();
       await apexSupabase.auth.signOut({scope:'local'});
       Auth.account=null;window.ApexSessionData=null;
       document.getElementById('account-chip').style.display='none';Auth.show();
