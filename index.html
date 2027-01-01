@@ -68,20 +68,34 @@
   .hidden { display: none !important; }
 
   #main-menu > div:first-child { position:fixed; top:36px; left:42px; right:auto; z-index:3; text-align:left; transition:left .65s cubic-bezier(.2,.8,.2,1),top .65s cubic-bezier(.2,.8,.2,1),transform .65s cubic-bezier(.2,.8,.2,1); }
-  #main-menu.showroom-mode { padding:28px 34px; background:linear-gradient(110deg,rgba(4,6,12,.94),rgba(4,6,12,.48) 62%,rgba(4,6,12,.12)); }
-  #main-menu.showroom-mode > div:first-child { top:68px; left:calc(100vw - 440px); right:auto; text-align:right; transform:translateX(0); }
+  #main-menu.showroom-mode { padding:0; background:transparent; }
+  #main-menu.showroom-mode > div:first-child { top:auto; bottom:22px; left:auto; right:28px; z-index:151; text-align:right; transform:translateY(0); }
   #main-menu.showroom-mode > div:first-child h1 { font-size:30px !important; }
-  #main-menu .menu-nav { transition:left .55s cubic-bezier(.2,.8,.2,1),top .55s cubic-bezier(.2,.8,.2,1),width .55s cubic-bezier(.2,.8,.2,1),transform .55s cubic-bezier(.2,.8,.2,1); }
-  #main-menu.showroom-mode .menu-nav { position:fixed; left:28px; top:50%; transform:translateY(-50%); width:250px; max-height:78vh; overflow:visible; }
-  #main-menu.showroom-mode .menu-nav > button:not(#shop-menu-button) { opacity:0; transform:translateX(-24px); pointer-events:none; position:absolute; left:0; width:100%; transition:opacity .25s ease,transform .35s ease; }
-  #main-menu.showroom-mode .menu-nav > #shop-menu-button { display:flex; opacity:1; transform:translateX(0); position:relative; left:0; width:100%; transition:all .55s cubic-bezier(.2,.8,.2,1); }
-  #car-showroom-panel { position:fixed; inset:110px 30px 28px 305px; display:grid; grid-template-columns:minmax(220px,330px) minmax(0,1fr); gap:18px; opacity:0; transform:translateX(24px); transition:opacity .45s ease .12s,transform .55s cubic-bezier(.2,.8,.2,1) .08s; pointer-events:none; }
-  #car-showroom-list { overflow:auto; padding:8px; display:flex; flex-direction:column; gap:8px; }
-  #car-showroom-stage { min-width:0; position:relative; overflow:hidden; border-radius:20px; background:radial-gradient(ellipse at 50% 65%,rgba(249,115,22,.18),rgba(7,12,22,.88) 65%); border:1px solid rgba(255,255,255,.13); }
-  #car-showroom-canvas { width:100%; height:100%; display:block; }
-  #car-showroom-info { position:absolute;left:22px;bottom:18px;max-width:min(460px,80%);padding:14px 18px;background:rgba(3,7,14,.76);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px; }
-  #car-showroom-info h2 { margin:0 0 6px;font-family:Orbitron,sans-serif; }
-  @media(max-width:760px){#main-menu.showroom-mode{padding:16px}#main-menu.showroom-mode > div:first-child{top:18px;left:auto;right:16px}#main-menu.showroom-mode > div:first-child h1{font-size:22px!important}#main-menu.showroom-mode .menu-nav{left:12px;top:auto;bottom:12px;transform:none;width:160px}#car-showroom-panel{inset:92px 12px 205px 12px;grid-template-columns:minmax(120px,34%) minmax(0,1fr);gap:8px}#car-showroom-info{left:8px;bottom:8px;padding:8px 10px;font-size:11px}#car-showroom-info h2{font-size:14px}}
+  #main-menu.showroom-mode > div:first-child #menu-summary,
+  #main-menu.showroom-mode > div:first-child > div:first-child { display:none; }
+  #main-menu.showroom-mode .menu-nav { display:none !important; }
+  #apex-shop-modal.apex-shop-showroom { background:transparent !important; }
+  #apex-shop-modal.apex-shop-showroom > .glass { position:fixed; left:18px; top:50%; transform:translateY(-50%); width:min(350px,32vw) !important; height:calc(100vh - 48px); max-height:calc(100vh - 48px) !important; margin:0 !important; padding:16px !important; display:flex; flex-direction:column; overflow:hidden !important; transition:left .55s cubic-bezier(.2,.8,.2,1),width .55s cubic-bezier(.2,.8,.2,1),transform .55s cubic-bezier(.2,.8,.2,1); }
+  #apex-shop-modal.apex-shop-showroom > .glass > div:first-child { flex:none; }
+  #apex-shop-modal.apex-shop-showroom > .glass > div:first-child p { display:none; }
+  #apex-shop-modal.apex-shop-showroom #apex-shop-tabs,
+  #apex-shop-modal.apex-shop-showroom #apex-shop-preview { display:none !important; }
+  #apex-shop-modal.apex-shop-showroom #apex-shop-items { display:flex !important; flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; flex-direction:column; gap:8px; padding:8px 4px 12px 0; margin:8px 0 0; grid-template-columns:none !important; }
+  #apex-shop-modal.apex-shop-showroom #apex-shop-items .apex-car-choice { flex:none; width:100%; text-align:left; justify-content:space-between; min-height:58px; }
+  #apex-cars-showroom-stage { position:fixed; left:calc(min(350px,32vw) + 42px); right:22px; top:28px; bottom:28px; z-index:151; border:1px solid rgba(255,255,255,.14); border-radius:20px; overflow:hidden; background:radial-gradient(ellipse at 50% 65%,rgba(249,115,22,.2),rgba(7,12,22,.94) 68%); box-shadow:0 24px 70px rgba(0,0,0,.55); opacity:0; transform:translateX(28px); animation:apexCarsStageIn .55s cubic-bezier(.2,.8,.2,1) .08s forwards; }
+  #apex-cars-showroom-stage canvas { width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
+  #apex-cars-showroom-stage canvas:active { cursor:grabbing; }
+  #apex-cars-showroom-info { position:absolute;left:22px;bottom:18px;max-width:min(520px,78%);padding:16px 20px;background:rgba(3,7,14,.8);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px; }
+  #apex-cars-showroom-info h2 { margin:0 0 6px;font-family:Orbitron,sans-serif; }
+  @keyframes apexCarsStageIn { to { opacity:1; transform:translateX(0); } }
+  @media(max-width:760px){
+    #main-menu.showroom-mode > div:first-child { bottom:12px; right:14px; }
+    #main-menu.showroom-mode > div:first-child h1 { font-size:20px !important; }
+    #apex-shop-modal.apex-shop-showroom > .glass { left:8px; width:38vw !important; height:calc(100vh - 20px); max-height:calc(100vh - 20px) !important; padding:10px !important; }
+    #apex-cars-showroom-stage { left:calc(38vw + 22px); right:8px; top:10px; bottom:10px; }
+    #apex-cars-showroom-info { left:8px; bottom:8px; max-width:94%; padding:9px 11px; font-size:11px; }
+    #apex-cars-showroom-info h2 { font-size:14px; }
+  }
   #main-menu {
     background: linear-gradient(90deg, rgba(4,6,12,0.88) 0%, rgba(4,6,12,0.45) 48%, rgba(4,6,12,0.1) 100%);
     padding: 36px 42px;
@@ -2417,13 +2431,59 @@ const ApexShop = {
         else b.disabled=false;
       });
     };
+    const enterCarsShowroom=()=>{
+      if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);
+      if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }window.__apexShopPreviewRenderer=null;}
+      const panel=root.firstElementChild,heading=panel.querySelector('h2'),close=panel.querySelector('#apex-shop-close'),intro=panel.querySelector('p');
+      root.classList.add('apex-shop-showroom');root.style.background='transparent';
+      document.getElementById('main-menu')?.classList.add('showroom-mode');
+      heading.textContent='АВТОМОБИЛИ';close.textContent='← НАЗАД';close.style.whiteSpace='nowrap';
+      close.onclick=leaveCarsShowroom;
+      const list=grid;list.innerHTML='';
+      const prices={apex_gt:0,valkyrie_rs:18000,titan_proto:52000,street_86:9500,muscle_r:14500,rally_x:17000,apex_sprint:6000,euro_gt:26000,track_monster:48000,apex_raptor_suv:34000,apex_trailhawk:29500,apex_cyclone:42000,apex_rallycross:22500,apex_omega:0};
+      let selected=CARS.find(c=>c.id===Save.carId)||CARS[0],model=null,renderer=null,scene=null,frame=0,dragging=false,lastX=0,lastY=0;
+      panel.querySelector('#apex-shop-tabs').style.display='none';intro.style.display='none';preview.style.display='none';
+      list.className='';list.style.cssText='display:flex;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;flex-direction:column;gap:8px;padding:8px 4px 12px 0;margin:8px 0 0;';
+      const stage=document.createElement('div');stage.id='apex-cars-showroom-stage';
+      stage.innerHTML='<canvas id="apex-cars-showroom-canvas"></canvas><div id="apex-cars-showroom-info"><h2 id="apex-cars-showroom-name"></h2><div id="apex-cars-showroom-desc" style="color:#cbd5e1;font-size:13px"></div><div id="apex-cars-showroom-spec" style="font-size:11px;color:#f97316;margin-top:8px"></div><button id="apex-cars-showroom-select" class="btn btn-primary" style="margin-top:10px">ВЫБРАТЬ АВТОМОБИЛЬ</button><div style="font-size:10px;color:#94a3b8;margin-top:7px">Зажми левую кнопку мыши и двигай курсор, чтобы вращать машину.</div></div>';
+      root.appendChild(stage);
+      const canvas=stage.querySelector('canvas'),nameEl=stage.querySelector('#apex-cars-showroom-name'),descEl=stage.querySelector('#apex-cars-showroom-desc'),specEl=stage.querySelector('#apex-cars-showroom-spec'),selectBtn=stage.querySelector('#apex-cars-showroom-select');
+      const drawList=()=>{list.innerHTML=CARS.map(c=>'<button class="btn apex-car-choice '+(c.id===selected.id?'btn-active':'')+'" data-car-choice="'+c.id+'"><span>🚘 '+c.name+'</span><small style="color:#facc15">'+(ownsCar(c.id)?'ДОСТУПЕН':(prices[c.id]||0).toLocaleString('ru-RU')+' 🪙')+'</small></button>').join('');list.querySelectorAll('[data-car-choice]').forEach(b=>b.onclick=()=>{selected=CARS.find(c=>c.id===b.dataset.carChoice)||selected;drawList();drawInfo();});};
+      const drawInfo=()=>{nameEl.textContent=selected.name;descEl.textContent=selected.desc||'Предпросмотр автомобиля';specEl.textContent=(selected.defaultEngine||'—')+' · '+(selected.defaultDrive||'—')+' · '+(selected.baseMass||'—')+' кг · '+(selected.bodyStyle||'автомобиль');selectBtn.textContent=ownsCar(selected.id)?(Save.carId===selected.id?'УЖЕ ВЫБРАНО':'ВЫБРАТЬ АВТОМОБИЛЬ'):'КУПИТЬ В МАГАЗИНЕ';if(model){scene.remove(model.root);model.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});}model=buildCarMesh(selected,{...DEFAULT_SAVE,bodyColor:selected.defaultColor||'#ef4444',rimColor:'#dbeafe',tint:'light',decals:[]});model.root.position.y=.05;model.root.rotation.set(0,0,0);scene.add(model.root);};
+      try{
+        scene=new THREE.Scene();scene.background=new THREE.Color(0x090f1b);
+        const camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(6,3.2,7);camera.lookAt(0,.55,0);
+        renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});window.__apexCarsShowroomRenderer=renderer;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+        scene.add(new THREE.HemisphereLight(0xffffff,0x263449,1.8));const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(4,8,6);scene.add(key);const fill=new THREE.DirectionalLight(0xf97316,.8);fill.position.set(-5,3,-4);scene.add(fill);
+        const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x101827,roughness:.82,metalness:.15}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;scene.add(floor);
+        const resize=()=>{const w=canvas.clientWidth||800,h=canvas.clientHeight||600;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};resize();window.addEventListener('resize',resize);window.__apexCarsShowroomResize=resize;
+        canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId);});
+        canvas.addEventListener('pointermove',e=>{if(!dragging||!model)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;model.root.rotation.y+=dx*.012;model.root.rotation.x=Math.max(-.65,Math.min(.65,model.root.rotation.x+dy*.009));});
+        const stopDrag=()=>{dragging=false;};canvas.addEventListener('pointerup',stopDrag);canvas.addEventListener('pointercancel',stopDrag);canvas.addEventListener('lostpointercapture',stopDrag);
+        const animate=()=>{if(!root.isConnected||!root.classList.contains('apex-shop-showroom'))return;frame=requestAnimationFrame(animate);if(model&&!dragging)model.root.rotation.y+=.003;renderer.render(scene,camera);};animate();
+        window.__apexCarsShowroomFrame=frame;
+        drawInfo();
+      }catch(e){descEl.textContent='Не удалось создать 3D-предпросмотр: '+e.message;}
+      drawList();
+      selectBtn.onclick=()=>{if(ownsCar(selected.id)){Save.carId=selected.id;persistSave();drawList();drawInfo();toast('Автомобиль выбран');}else{leaveCarsShowroom();renderTab('parts');const item=catalog.find(x=>x[1]==='car_'+selected.id);if(item)showPreview(item);}};
+    };
+    const leaveCarsShowroom=()=>{
+      if(window.__apexCarsShowroomFrame)cancelAnimationFrame(window.__apexCarsShowroomFrame);
+      if(window.__apexCarsShowroomRenderer){try{window.__apexCarsShowroomRenderer.dispose();window.__apexCarsShowroomRenderer.forceContextLoss();}catch(_){ }window.__apexCarsShowroomRenderer=null;}
+      document.getElementById('apex-cars-showroom-stage')?.remove();
+      root.classList.remove('apex-shop-showroom');root.style.background='rgba(0,0,0,.76)';
+      document.getElementById('main-menu')?.classList.remove('showroom-mode');
+      const panel=root.firstElementChild,heading=panel.querySelector('h2'),close=panel.querySelector('#apex-shop-close'),intro=panel.querySelector('p');
+      panel.style.cssText='width:min(1080px,96vw);max-height:90vh;overflow:auto;padding:clamp(14px,2.5vw,24px);margin:auto';
+      heading.textContent='МАГАЗИН';close.textContent='✕';close.style.whiteSpace='';close.onclick=()=>{if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }}root.remove();};
+      intro.style.display='';panel.querySelector('#apex-shop-tabs').style.display='flex';preview.style.display='none';
+      grid.className='grid-3';grid.style.cssText='';
+      renderTab('packs');
+    };
     tabButtons.forEach(b=>b.onclick=()=>{
       const tab=b.dataset.shopTab;
       if(tab==='cars'){
-        if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);
-        if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }window.__apexShopPreviewRenderer=null;}
-        root.remove();
-        UI.openCars();
+        enterCarsShowroom();
         return;
       }
       preview.style.display='none';
@@ -2912,18 +2972,8 @@ const UI = {
     this.showOverlay('tracks-modal');
   },
   openCars() {
-    this.hideAll();const menu=document.getElementById('main-menu');menu.classList.remove('hidden');menu.classList.add('active','showroom-mode');
-    Mode='menu';worldGroup.visible=false;garageGroup.visible=true;applyWeather('clear');
-    const prices={apex_gt:0,valkyrie_rs:18000,titan_proto:52000,street_86:9500,muscle_r:14500,rally_x:17000,apex_sprint:6000,euro_gt:26000,track_monster:48000,apex_raptor_suv:34000,apex_trailhawk:29500,apex_cyclone:42000,apex_rallycross:22500,apex_omega:0};
-    const list=document.getElementById('car-showroom-list');let selected=CARS.find(c=>c.id===Save.carId)||CARS[0];
-    const renderList=()=>{list.innerHTML=CARS.map(c=>'<button class="btn '+(c.id===selected.id?'btn-active':'')+'" data-car-preview="'+c.id+'" style="width:100%;justify-content:space-between;text-align:left;gap:8px"><span>🚘 '+c.name+'</span><small style="color:#facc15">'+(ownsCar(c.id)?'ДОСТУПЕН':(prices[c.id]||0).toLocaleString('ru-RU')+' 🪙')+'</small></button>').join('');list.querySelectorAll('[data-car-preview]').forEach(b=>b.onclick=()=>{selected=CARS.find(c=>c.id===b.dataset.carPreview)||selected;renderList();renderCar();});};
-    let previewRenderer=null,previewModel=null,previewFrame=0,previewCamera=null,previewScene=null;
-    const canvas=document.getElementById('car-showroom-canvas');
-    const renderCar=()=>{document.getElementById('car-showroom-name').textContent=selected.name;document.getElementById('car-showroom-desc').textContent=selected.desc;document.getElementById('car-showroom-spec').textContent=(selected.defaultEngine||'—')+' · '+(selected.defaultDrive||'—')+' · '+selected.baseMass+' кг · '+(selected.bodyStyle||'coupe');const select=document.getElementById('car-showroom-select');select.textContent=ownsCar(selected.id)?(Save.carId===selected.id?'УЖЕ ВЫБРАНО':'ВЫБРАТЬ АВТОМОБИЛЬ'):'КУПИТЬ В МАГАЗИНЕ';select.disabled=false;if(window.__apexShowroomSetCar)window.__apexShowroomSetCar(selected);};
-    try{if(window.__apexShowroomFrame)cancelAnimationFrame(window.__apexShowroomFrame);if(window.__apexShowroomRenderer){window.__apexShowroomRenderer.dispose();window.__apexShowroomRenderer.forceContextLoss();}previewScene=new THREE.Scene();previewScene.background=new THREE.Color(0x090f1b);previewCamera=new THREE.PerspectiveCamera(38,1,.1,100);previewCamera.position.set(6,3.2,7);previewCamera.lookAt(0,.55,0);previewRenderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});window.__apexShowroomRenderer=previewRenderer;previewRenderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));previewScene.add(new THREE.HemisphereLight(0xffffff,0x263449,1.8));const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(4,8,6);previewScene.add(key);const fill=new THREE.DirectionalLight(0xf97316,.8);fill.position.set(-5,3,-4);previewScene.add(fill);const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x101827,roughness:.82,metalness:.15}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;previewScene.add(floor);const resize=()=>{const w=canvas.clientWidth||640,h=canvas.clientHeight||420;previewRenderer.setSize(w,h,false);previewCamera.aspect=w/h;previewCamera.updateProjectionMatrix();};resize();window.addEventListener('resize',resize);window.__apexShowroomResize=resize;const animate=()=>{if(!document.getElementById('main-menu')?.classList.contains('showroom-mode'))return;window.__apexShowroomFrame=requestAnimationFrame(animate);if(previewModel)previewModel.root.rotation.y+=.004;previewRenderer.render(previewScene,previewCamera);};window.__apexShowroomAnimate=animate;window.__apexShowroomSetCar=car=>{if(previewModel){previewScene.remove(previewModel.root);previewModel.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});}previewModel=buildCarMesh(car,{...DEFAULT_SAVE,bodyColor:car.defaultColor||'#ef4444',rimColor:'#dbeafe',tint:'light',decals:[]});previewModel.root.position.y=.05;previewScene.add(previewModel.root);};window.__apexShowroomSetCar(selected);animate();}catch(e){document.getElementById('car-showroom-desc').textContent='Не удалось создать 3D-предпросмотр: '+e.message;}
-    window.__apexShowroomRenderSelected=renderCar;renderList();renderCar();document.getElementById('car-showroom-select').onclick=()=>{if(!ownsCar(selected.id)){ApexFeatures.openShop();return;}Save.carId=selected.id;persistSave();renderList();renderCar();toast('Автомобиль выбран');};
-    const shopBtn=document.getElementById('shop-menu-button');shopBtn.textContent='🛒 Магазин';shopBtn.onclick=()=>{ApexFeatures.openShop();};
-    document.getElementById('menu-summary').textContent='Выбери автомобиль и посмотри его со всех сторон';
+    ApexFeatures.openShop();
+    setTimeout(()=>document.querySelector('#apex-shop-modal [data-shop-tab="cars"]')?.click(),0);
   },
   openGarage() { this.showOverlay('garage-ui'); Garage.open(); },
   setGarageTab(tab, btn) {
