@@ -2675,6 +2675,41 @@ const ApexPrivateAssets={
  }
 };
 
+const ApexPresence = (() => {
+  let heartbeat=null,poll=null,sessionStartedAt=null,lastHandled=null;
+  async function ping(){
+    if(!Auth.account?.id||window.ApexTestMode?.active)return;
+    try{
+      await apexSupabase.from('player_presence').upsert({
+        user_id:Auth.account.id,last_seen:new Date().toISOString(),
+        room_id:Multiplayer?.room?.id||null,
+        car_config:{carId:Save.carId,engine:Save.engine,spoiler:Save.spoiler,drivetrain:Save.drivetrain,bodyColor:Save.bodyColor,rimColor:Save.rimColor}
+      },{onConflict:'user_id'});
+    }catch(_){}
+  }
+  async function checkEvents(){
+    if(!Auth.account?.id||window.ApexTestMode?.active||!sessionStartedAt)return;
+    try{
+      const {data,error}=await apexSupabase.from('player_kick_events').select('id,action,reason,created_at').eq('target_user_id',Auth.account.id).gt('created_at',sessionStartedAt).order('created_at',{ascending:true}).limit(1);
+      if(error||!data?.length||lastHandled===data[0].id)return;
+      lastHandled=data[0].id;
+      const event=data[0];
+      toast(event.action==='ban'?'Твой аккаунт заблокирован.':'Администратор отключил тебя от игры.');
+      stop();
+      await apexSupabase.auth.signOut({scope:'local'});
+      Auth.account=null;window.ApexSessionData=null;
+      document.getElementById('account-chip').style.display='none';Auth.show();
+      document.getElementById('account-error').textContent=event.action==='ban'?'Аккаунт заблокирован.':'Ты был отключён администратором. Войди снова.';
+    }catch(_){}
+  }
+  function start(){
+    stop();if(!Auth.account?.id||window.ApexTestMode?.active)return;
+    sessionStartedAt=new Date().toISOString();lastHandled=null;
+    ping();heartbeat=setInterval(ping,20000);poll=setInterval(checkEvents,3500);
+  }
+  function stop(){if(heartbeat)clearInterval(heartbeat);if(poll)clearInterval(poll);heartbeat=null;poll=null;sessionStartedAt=null;}
+  return {start,stop,ping};
+})();
 const Auth={
  mode:'register',account:null,
  show(){document.getElementById('account-screen').classList.remove('hidden');document.getElementById('account-password').value='';this.render();},
@@ -2717,8 +2752,8 @@ const Auth={
    document.getElementById('account-error').textContent='Не удалось восстановить вход. Сессия сохранена — проверь соединение и попробуй ещё раз.';
   }
  },
- enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(this.account.role)?'inline-flex':'none';updateCoinCounter();UI.showMainMenu();},
- async logout(){if(window.ApexTestMode?.active){window.ApexTestMode.stop();return;}if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
+ enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(this.account.role)?'inline-flex':'none';updateCoinCounter();UI.showMainMenu();ApexPresence.start();},
+ async logout(){if(window.ApexTestMode?.active){window.ApexTestMode.stop();return;}ApexPresence.stop();if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
  isLoggedIn(){return !!this.account;}
 };
 window.ApexTestMode={
