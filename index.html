@@ -2023,7 +2023,7 @@ const ApexShop = {
     const data=await res.json();if(!res.ok)throw new Error(data.error||'Ошибка магазина.');return data;
   },
   async refreshInventory() {
-    try { const data=await this.request('inventory');window.ApexSessionData=window.ApexSessionData||{};window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';return data; }
+    try { const data=await this.request('inventory');window.ApexSessionData=window.ApexSessionData||{};window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';const owned=new Set(window.ApexSessionData.inventory);if(!owned.has('engine_'+String(Save.engine||'V2').toLowerCase()))Save.engine='V2';if(!owned.has('spoiler_'+(Save.spoiler||'none')))Save.spoiler='none';if(!owned.has('drive_'+(Save.drivetrain||'RWD').toLowerCase()))Save.drivetrain='RWD';if(!owned.has('bumper_front_'+(Save.frontBumper||'stock')))Save.frontBumper='stock';if(!owned.has('bumper_rear_'+(Save.rearBumper||'stock')))Save.rearBumper='stock';if(!owned.has('tire_'+(Save.tireType||'street')))Save.tireType='street';if(!owned.has('rim_'+(Save.rimStyle||'5spoke')))Save.rimStyle='5spoke';if(!owned.has('tint_'+(Save.tint||'light')))Save.tint='light';persistSave();return data; }
     catch(e){console.warn('Shop inventory:',e);return null;}
   },
   async buy(item) {
