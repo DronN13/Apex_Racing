@@ -10,7 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
-<script src="car-models.js?v=20270101.18"></script>
+<script src="car-models.js?v=20270101.23"></script>
 <style>
   :root {
     --accent: #ef4444;
@@ -1254,6 +1254,8 @@ function buildTrack(trackDef) {
   const segs = 260, width = trackDef.roadWidth;
   // Track runtime collections must exist before any track-specific objects are added.
   const colliders = [], checkpoints = [], jumpPads = [], jumpRamps = [], structures = [];
+  // Compatibility alias: prevents legacy/typo references from crashing the stunt-track builder.
+  const jumpRams = jumpRamps;
   const gGeo = trackDef.id==='test_park'
     ? new THREE.PlaneGeometry(900,900)
     : new THREE.PlaneGeometry(1400, 1400, 72, 72);
@@ -3163,7 +3165,7 @@ setTimeout(()=>ApexLiveOperations.start(),1500);
 lastTime = performance.now();
 animate(lastTime);
 </script>
-<script src="./track-editor.js"></script>
-<script src="./apex-features.js"></script>
+<script src="./track-editor.js?v=20270101.23"></script>
+<script src="./apex-features.js?v=20270101.23"></script>
 </body>
 </html>
