@@ -209,6 +209,7 @@
     <button class="btn" onclick="UI.openCars()">🚗 Выбрать автомобиль</button>
     <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
     <button class="btn" onclick="ApexFeatures.openShop()">🛒 Магазин улучшений</button>
+    <button class="btn" onclick="ApexFeatures.openEmotes()">😀 Эмоции</button>
     <button id="admin-menu-button" class="btn btn-primary" style="display:none" onclick="ApexFeatures.openAdmin()">👑 Админ-панель</button>
     <button class="btn" onclick="TrackEditor.open()">🧩 Редактор трасс (эксперимент)</button>
     <button class="btn" onclick="UI.openSettings()">⚙️ Настройки</button>
@@ -421,6 +422,7 @@
         <div>
           <label class="field-label">Тонировка стёкол</label>
           <select id="g-tint" onchange="Garage.setProp('tint', this.value)">
+            <option value="none">Без тонировки</option>
             <option value="light">Лёгкая</option>
             <option value="medium">Средняя</option>
             <option value="dark">Тёмная</option>
@@ -673,7 +675,7 @@ const DEFAULT_SAVE = {
   carId: 'apex_gt', trackId: 'nurburgring', engine: 'V2', spoiler: 'none',
   customWidth: 1.00, customLength: 1.00, customRoof: 1.00, customHeight: 1.00,
   bodyColor: '#e11d48', rimColor: '#e2e8f0', rimStyle: '5spoke', tireType: 'street',
-  frontBumper: 'stock', rearBumper: 'stock', exhaust: 'dual', exhaustOffset: 0, tint: 'light',
+  frontBumper: 'stock', rearBumper: 'stock', exhaust: 'dual', exhaustOffset: 0, tint: 'none',
   drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', mapMarkerColor: '#ef4444', decal: 'none', decals: [],
   quality: 'high', weather: 'clear', volume: 0.7, showHud: true, coins: 0, bestTimes: {}
 };
@@ -1024,7 +1026,7 @@ function buildCarMesh(carDef, cfg) {
   const paintMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(cfg.bodyColor || carDef.defaultColor), metalness: 0.68, roughness: 0.24 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.65, metalness: 0.35 });
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.92, roughness: 0.14 });
-  const tintOp = cfg.tint === 'dark' ? 0.92 : cfg.tint === 'medium' ? 0.72 : 0.45;
+  const tintOp = cfg.tint === 'dark' ? 0.92 : cfg.tint === 'medium' ? 0.72 : cfg.tint === 'light' ? 0.45 : 0.22;
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.08, transparent: true, opacity: tintOp });
   const rimMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(cfg.rimColor || '#e2e8f0'), metalness: 0.85, roughness: 0.22 });
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.92 });
@@ -2016,7 +2018,7 @@ const ApexShop = {
     const data=await res.json();if(!res.ok)throw new Error(data.error||'Ошибка магазина.');return data;
   },
   async refreshInventory() {
-    try { const data=await this.request('inventory');window.ApexSessionData=window.ApexSessionData||{};window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';const owned=new Set(window.ApexSessionData.inventory);if(!owned.has('engine_'+String(Save.engine||'V2').toLowerCase()))Save.engine='V2';if(!owned.has('spoiler_'+(Save.spoiler||'none')))Save.spoiler='none';if(!owned.has('drive_'+(Save.drivetrain||'RWD').toLowerCase()))Save.drivetrain='RWD';if(!owned.has('bumper_front_'+(Save.frontBumper||'stock')))Save.frontBumper='stock';if(!owned.has('bumper_rear_'+(Save.rearBumper||'stock')))Save.rearBumper='stock';if(!owned.has('tire_'+(Save.tireType||'street')))Save.tireType='street';if(!owned.has('rim_'+(Save.rimStyle||'5spoke')))Save.rimStyle='5spoke';if(!owned.has('tint_'+(Save.tint||'light')))Save.tint='light';if(!owned.has('exhaust_'+(Save.exhaust||'dual')))Save.exhaust='dual';if(!owned.has('exhaust_offset'))Save.exhaustOffset=0;if(!owned.has('car_apex_sprint')&&Save.carId==='apex_sprint')Save.carId='apex_gt';Save.decals=(Array.isArray(Save.decals)?Save.decals:[]).filter(d=>owned.has('sticker_'+d.id));Save.decal='none';persistSave();return data; }
+    try { const data=await this.request('inventory');window.ApexSessionData=window.ApexSessionData||{};window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';const owned=new Set(window.ApexSessionData.inventory);if(!owned.has('engine_'+String(Save.engine||'V2').toLowerCase()))Save.engine='V2';if(!owned.has('spoiler_'+(Save.spoiler||'none')))Save.spoiler='none';if(!owned.has('drive_'+(Save.drivetrain||'RWD').toLowerCase()))Save.drivetrain='RWD';if(!owned.has('bumper_front_'+(Save.frontBumper||'stock')))Save.frontBumper='stock';if(!owned.has('bumper_rear_'+(Save.rearBumper||'stock')))Save.rearBumper='stock';if(!owned.has('tire_'+(Save.tireType||'street')))Save.tireType='street';if(!owned.has('rim_'+(Save.rimStyle||'5spoke')))Save.rimStyle='5spoke';if(!owned.has('tint_'+(Save.tint||'none')))Save.tint='none';if(!owned.has('exhaust_'+(Save.exhaust||'dual')))Save.exhaust='dual';if(!owned.has('exhaust_offset'))Save.exhaustOffset=0;if(!owned.has('car_apex_sprint')&&Save.carId==='apex_sprint')Save.carId='apex_gt';Save.decals=(Array.isArray(Save.decals)?Save.decals:[]).filter(d=>owned.has('sticker_'+d.id));Save.decal='none';persistSave();return data; }
     catch(e){console.warn('Shop inventory:',e);return null;}
   },
   async buy(item) {
@@ -2084,7 +2086,7 @@ const Garage = {
   },
   setProp(k, v) {
     const ownedNow=new Set(window.ApexSessionData?.inventory||[]);
-    const required={engine:{V2:'engine_v2',V4:'engine_v4',V6:'engine_v6',V8:'engine_v8',V10:'engine_v10',V12:'engine_v12'},spoiler:Object.fromEntries(Object.keys(SPOILERS).map(x=>[x,'spoiler_'+x])),drivetrain:{RWD:'drive_rwd',FWD:'drive_fwd',AWD:'drive_awd'},frontBumper:{stock:'bumper_front_stock',sport:'bumper_front_sport',race:'bumper_front_race'},rearBumper:{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser',race:'bumper_rear_race'},tireType:{street:'tire_street',sport:'tire_sport',slick:'tire_slick'},rimStyle:{'5spoke':'rim_5spoke',multi:'rim_multi',dish:'rim_dish'},tint:{light:'tint_light',medium:'tint_medium',dark:'tint_dark'},exhaust:{dual:'exhaust_dual',quad:'exhaust_quad',center:'exhaust_center'}};
+    const required={engine:{V2:'engine_v2',V4:'engine_v4',V6:'engine_v6',V8:'engine_v8',V10:'engine_v10',V12:'engine_v12'},spoiler:Object.fromEntries(Object.keys(SPOILERS).map(x=>[x,'spoiler_'+x])),drivetrain:{RWD:'drive_rwd',FWD:'drive_fwd',AWD:'drive_awd'},frontBumper:{stock:'bumper_front_stock',sport:'bumper_front_sport',race:'bumper_front_race'},rearBumper:{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser',race:'bumper_rear_race'},tireType:{street:'tire_street',sport:'tire_sport',slick:'tire_slick'},rimStyle:{'5spoke':'rim_5spoke',multi:'rim_multi',dish:'rim_dish'},tint:{none:'tint_none',light:'tint_light',medium:'tint_medium',dark:'tint_dark'},exhaust:{dual:'exhaust_dual',quad:'exhaust_quad',center:'exhaust_center'}};
     const req=required[k]?.[v];
     if(req&&!ownedNow.has(req)){toast('Сначала купи эту деталь в магазине.');this.renderControls();return;}
     if(k==='exhaustOffset'&&!ownedNow.has('exhaust_offset')){toast('Сначала купи регулировку выхлопа.');this.renderControls();return;}
@@ -2154,7 +2156,7 @@ const Garage = {
     filterOwned('g-front-bumper',{stock:'bumper_front_stock',sport:'bumper_front_sport',race:'bumper_front_race'},'stock');
     filterOwned('g-rear-bumper',{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser',race:'bumper_rear_race'},'stock');
     filterOwned('g-exhaust',{dual:'exhaust_dual',quad:'exhaust_quad',center:'exhaust_center'},'dual');
-    filterOwned('g-tint',{light:'tint_light',medium:'tint_medium',dark:'tint_dark'},'light');
+    filterOwned('g-tint',{none:'tint_none',light:'tint_light',medium:'tint_medium',dark:'tint_dark'},'none');
     const exhaustOffsetOwned=owned.has('exhaust_offset');document.getElementById('g-exhaust-offset-wrap').style.display=exhaustOffsetOwned?'block':'none';
     const summary=document.getElementById('g-decals-summary');if(summary)summary.textContent='Наклеек на кузове: '+(Save.decals||[]).length;
     document.getElementById('g-engines').innerHTML = Object.entries(ENGINES).map(([k,e]) => {
