@@ -205,6 +205,7 @@
   <div class="menu-nav">
     <button class="btn btn-primary" onclick="UI.openPreRace()">🏁 Начать гонку</button>
     <button class="btn" onclick="Multiplayer.open()">🌐 Мультиплеер</button>
+    <button class="btn" onclick="ApexFeatures.openPlayers()">👥 Игроки</button>
     <button class="btn" onclick="UI.openTracks()">🛣️ Выбрать трассу</button>
     <button class="btn" onclick="UI.openCars()">🚗 Выбрать автомобиль</button>
     <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
@@ -213,10 +214,8 @@
     <button id="admin-menu-button" class="btn btn-primary" style="display:none" onclick="ApexFeatures.openAdmin()">👑 Админ-панель</button>
     <button class="btn" onclick="TrackEditor.open()">🧩 Редактор трасс (эксперимент)</button>
     <button class="btn" onclick="UI.openSettings()">⚙️ Настройки</button>
-    <button class="btn" onclick="UI.openControls()">🎮 Управление</button>
     <button class="btn" onclick="UI.exitNotice()">🚪 Выход</button>
   </div>
-  <div style="font-size:12px; color:rgba(255,255,255,0.55);">WASD — управление • SPACE — ручник • SHIFT — нитро • C — камера • I — эмоции • Q — меню администратора • R — сброс • ESC — пауза</div>
 </div>
 
 <div id="prerace-modal" class="overlay modal-wrap hidden">
@@ -528,6 +527,21 @@
     <label style="display:flex; align-items:center; gap:8px; margin-top:14px; font-size:14px; cursor:pointer;">
       <input type="checkbox" id="s-hud" style="width:auto;" onchange="Settings.setShowHud(this.checked)" /> Показывать HUD во время гонки
     </label>
+    <div class="glass" style="padding:14px;margin-top:16px">
+      <div style="font-weight:800;margin-bottom:8px">🎮 УПРАВЛЕНИЕ</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Нажми на кнопку рядом с действием, затем нажми нужную клавишу.</div>
+      <div id="apex-keybind-list" style="display:grid;grid-template-columns:1fr 1fr;gap:7px"></div>
+      <div id="apex-admin-bind-note" style="font-size:11px;color:#fbbf24;margin-top:8px"></div>
+      <div style="height:1px;background:rgba(255,255,255,.12);margin:14px 0"></div>
+      <div style="font-weight:800;margin-bottom:8px">📱 УПРАВЛЕНИЕ НА ТЕЛЕФОНЕ</div>
+      <label class="field-label" for="apex-mobile-mode">Способ поворота</label>
+      <select id="apex-mobile-mode" onchange="ApexControls.setMobileMode(this.value)">
+        <option value="stick">Виртуальный стик</option>
+        <option value="tilt">Наклон телефона (гироскоп)</option>
+      </select>
+      <button class="btn" style="width:100%;margin-top:8px" onclick="ApexControls.enableGyro()">ВКЛЮЧИТЬ ГИРОСКОП</button>
+      <div style="font-size:11px;color:var(--muted);margin-top:7px">На экране гонки появятся газ и тормоз. Режим наклона зависит от поддержки датчиков телефона и разрешения браузера.</div>
+    </div>
     <div style="display:flex; justify-content:space-between; margin-top:20px;">
       <button class="btn" onclick="Settings.resetSave()">Сбросить сохранение</button>
       <button class="btn btn-primary" onclick="UI.showMainMenu()">Готово</button>
@@ -1522,16 +1536,73 @@ function resetPlayerToTrack() {
   playerCar.vel.set(0,0,0); playerCar.speed = 0;
   toast('Автомобиль возвращён на трассу');
 }
+const ApexControls = (() => {
+  const defaults={accelerate:'KeyW',brake:'KeyS',left:'KeyA',right:'KeyD',handbrake:'Space',nitro:'ShiftLeft',camera:'KeyC',reset:'KeyR',hud:'KeyH',emotes:'KeyI'};
+  let binds={...defaults},mobileMode='stick',gyroSteer=0,gyroEnabled=false;
+  const touch={steer:0,throttle:0,brake:0};
+  try{binds={...defaults,...JSON.parse(localStorage.getItem('apex_keybinds')||'{}')};mobileMode=localStorage.getItem('apex_mobile_mode')||'stick';}catch(_){}
+  const names={accelerate:'Газ',brake:'Тормоз',left:'Поворот влево',right:'Поворот вправо',handbrake:'Ручник',nitro:'Нитро',camera:'Камера',reset:'Возврат на трассу',hud:'HUD',emotes:'Эмоции'};
+  const label=code=>({Space:'SPACE',ShiftLeft:'ЛЕВЫЙ SHIFT',ShiftRight:'ПРАВЫЙ SHIFT',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ControlLeft:'CTRL',AltLeft:'ALT'}[code]||String(code||'').replace(/^Key/,'').replace(/^Digit/,''));
+  function render(){
+    const list=document.getElementById('apex-keybind-list');if(!list)return;
+    list.innerHTML='';
+    Object.keys(names).forEach(action=>{
+      const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:12px';
+      const title=document.createElement('span');title.textContent=names[action];
+      const btn=document.createElement('button');btn.className='btn';btn.style.cssText='padding:6px 9px;min-width:65px';btn.textContent=label(binds[action]);btn.onclick=()=>capture(action);
+      row.append(title,btn);list.append(row);
+    });
+    const note=document.getElementById('apex-admin-bind-note');if(note)note.textContent=window.ApexSessionData?.verified&&['admin','owner'].includes(window.ApexSessionData.role)?'Админ-клавиша: Q на ПК и U на телефоне.':'Клавиши Q и U зарезервированы и недоступны игрокам.';
+    const mode=document.getElementById('apex-mobile-mode');if(mode)mode.value=mobileMode;
+  }
+  function capture(action){window.__apexBindingAction=action;const b=document.querySelector('#apex-keybind-list button:focus');if(b)b.textContent='НАЖМИ КЛАВИШУ';toast('Нажми клавишу для действия «'+names[action]+'».');}
+  function setBinding(action,code){if(!Object.prototype.hasOwnProperty.call(defaults,action))return; if(code==='KeyQ'||code==='KeyU'||code==='Escape'||code==='Tab')return;binds[action]=code;try{localStorage.setItem('apex_keybinds',JSON.stringify(binds));}catch(_){}render();toast(names[action]+': '+label(code));}
+  function isDown(action){return !!(window.keys && keys[binds[action]]);}
+  function matches(action,code){return binds[action]===code;}
+  function setMobileMode(mode){mobileMode=mode==='tilt'?'tilt':'stick';try{localStorage.setItem('apex_mobile_mode',mobileMode);}catch(_){}render();toast(mobileMode==='tilt'?'Поворот наклоном':'Поворот стиком');}
+  async function enableGyro(){
+    try{
+      if(typeof DeviceOrientationEvent==='undefined')throw new Error('Гироскоп не поддерживается браузером.');
+      if(typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw new Error('Доступ к датчикам не разрешён.');}
+      if(!gyroEnabled){window.addEventListener('deviceorientation',e=>{if(typeof e.gamma==='number')gyroSteer=Math.max(-1,Math.min(1,e.gamma/28));});gyroEnabled=true;}
+      toast('Гироскоп включён.');
+    }catch(e){toast(e.message||'Не удалось включить гироскоп.');}
+  }
+  function ensureTouchUI(){
+    const mobile=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+    let el=document.getElementById('apex-touch-controls');
+    if(!mobile){if(el)el.style.display='none';return;}
+    if(!el){
+      el=document.createElement('div');el.id='apex-touch-controls';el.style.cssText='position:fixed;inset:auto 0 14px 0;z-index:80;display:none;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none;touch-action:none';
+      el.innerHTML='<div id="apex-stick" style="width:116px;height:116px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4);position:relative;pointer-events:auto;touch-action:none"><div id="apex-stick-knob" style="position:absolute;width:48px;height:48px;left:32px;top:32px;border-radius:50%;background:rgba(249,115,22,.8);border:2px solid white"></div></div><div style="display:flex;gap:12px;pointer-events:auto"><button id="apex-touch-brake" style="width:72px;height:82px;border-radius:18px;background:rgba(239,68,68,.72);color:white;border:2px solid rgba(255,255,255,.7);font-weight:900">ТОРМОЗ</button><button id="apex-touch-gas" style="width:82px;height:100px;border-radius:18px;background:rgba(34,197,94,.72);color:white;border:2px solid rgba(255,255,255,.7);font-weight:900">ГАЗ</button></div>';
+      document.body.append(el);
+      const pad=el.querySelector('#apex-stick'),knob=el.querySelector('#apex-stick-knob');
+      const move=e=>{const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,dx=Math.max(-42,Math.min(42,e.clientX-cx));touch.steer=dx/42;knob.style.transform='translateX('+dx+'px)';};
+      pad.addEventListener('pointerdown',e=>{pad.setPointerCapture(e.pointerId);move(e);});
+      pad.addEventListener('pointermove',e=>{if(e.buttons)move(e);});
+      const reset=()=>{touch.steer=0;knob.style.transform='translateX(0px)';};
+      pad.addEventListener('pointerup',reset);pad.addEventListener('pointercancel',reset);
+      const gas=el.querySelector('#apex-touch-gas'),brake=el.querySelector('#apex-touch-brake');
+      gas.addEventListener('pointerdown',e=>{gas.setPointerCapture(e.pointerId);touch.throttle=1;});['pointerup','pointercancel','lostpointercapture'].forEach(t=>gas.addEventListener(t,()=>touch.throttle=0));
+      brake.addEventListener('pointerdown',e=>{brake.setPointerCapture(e.pointerId);touch.brake=1;});['pointerup','pointercancel','lostpointercapture'].forEach(t=>brake.addEventListener(t,()=>touch.brake=0));
+    }
+    const show=Mode==='racing'&&Auth.isLoggedIn()&&!window.ApexTestMode?.active;
+    el.style.display=show?'flex':'none';
+    const pad=el.querySelector('#apex-stick');pad.style.display=mobileMode==='stick'?'block':'none';
+    if(mobileMode==='tilt')touch.steer=gyroEnabled?gyroSteer:0;
+  }
+  return {defaults,names,touch,render,capture,setBinding,isDown,matches,setMobileMode,enableGyro,ensureTouchUI,get mobileMode(){return mobileMode;}};
+})();
 function updatePlayerPhysics(dt) {
   if (!playerCar || !activeTrack) return;
   const st = getCarStats();
   const rainMul = raceCfg.weather === 'rain' ? 0.82 : 1.0;
-  const throttle = (keys['KeyW'] || keys['ArrowUp']) ? 1 : 0;
-  const brake    = (keys['KeyS'] || keys['ArrowDown']) ? 1 : 0;
-  const left     = (keys['KeyA'] || keys['ArrowLeft']) ? 1 : 0;
-  const right    = (keys['KeyD'] || keys['ArrowRight']) ? 1 : 0;
-  const handbrake = keys['Space'] ? 1 : 0;
-  const boostKey  = (keys['ShiftLeft'] || keys['ShiftRight']) ? 1 : 0;
+  const throttle = (ApexControls.isDown('accelerate') || ApexControls.touch.throttle) ? 1 : 0;
+  const brake    = (ApexControls.isDown('brake') || ApexControls.touch.brake) ? 1 : 0;
+  const left     = (ApexControls.isDown('left') ? 1 : 0) + Math.max(0,-ApexControls.touch.steer);
+  const right    = (ApexControls.isDown('right') ? 1 : 0) + Math.max(0,ApexControls.touch.steer);
+  const handbrake = ApexControls.isDown('handbrake') ? 1 : 0;
+  const boostKey  = ApexControls.isDown('nitro') ? 1 : 0;
   const targetSteer = (left - right) * 0.55;
   playerCar.steer += (targetSteer - playerCar.steer) * Math.min(1, dt * 10);
   let boostMul = 1.0;
@@ -2001,7 +2072,7 @@ function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
   lastTime = now;
-  if (Mode === 'racing') { raceTimer += dt; lapTimer += dt; updatePlayerPhysics(dt); updateAI(dt); updateHUD(); if (Multiplayer.room && !Multiplayer.sendTimer) Multiplayer.startSync(); }
+  if (Mode === 'racing') { ApexControls.ensureTouchUI(); raceTimer += dt; lapTimer += dt; updatePlayerPhysics(dt); updateAI(dt); updateHUD(); if (Multiplayer.room && !Multiplayer.sendTimer) Multiplayer.startSync(); } else ApexControls.ensureTouchUI();
   updateCamera(dt);
   if(playerCar?.nameTag)playerCar.nameTag.visible=Mode==='racing'&&!!(Multiplayer.room||window.ApexTestMode?.active);
   for(const remote of Multiplayer.remoteCars.values())if(remote.nameTag)remote.nameTag.visible=Mode==='racing';
@@ -2532,6 +2603,7 @@ const UI = {
     document.getElementById('s-username-status').textContent='';
     document.getElementById('s-account-car-number').value=String(Auth.account?.car_number??Save.raceNumber??'0');
     document.getElementById('s-car-number-status').textContent='';
+    ApexControls.render();
     this.showOverlay('settings-modal');
   },
   openControls() { this.showOverlay('controls-modal'); },
@@ -2539,14 +2611,17 @@ const UI = {
 };
 
 window.addEventListener('keydown', e => {
+  if(window.__apexBindingAction){const action=window.__apexBindingAction;window.__apexBindingAction=null;ApexControls.setBinding(action,e.code);e.preventDefault();return;}
   if (e.target && ['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
   if (['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) {
     if (Mode === 'racing' || Mode === 'countdown') e.preventDefault();
   }
   keys[e.code] = true;
-  if (e.code === 'KeyC' && (Mode === 'racing' || Mode === 'countdown')) { cameraMode = (cameraMode + 1) % 4; toast('Камера: ' + CAM_NAMES[cameraMode]); }
-  if (e.code === 'KeyR' && Mode === 'racing') resetPlayerToTrack();
-  if (e.code === 'KeyH' && Mode === 'racing') { Save.showHud = !Save.showHud; document.getElementById('hud').classList.toggle('hidden', !Save.showHud); }
+  if (ApexControls.matches('camera',e.code) && (Mode === 'racing' || Mode === 'countdown')) { cameraMode = (cameraMode + 1) % 4; toast('Камера: ' + CAM_NAMES[cameraMode]); }
+  if (ApexControls.matches('reset',e.code) && Mode === 'racing') resetPlayerToTrack();
+  if (ApexControls.matches('hud',e.code) && Mode === 'racing') { Save.showHud = !Save.showHud; document.getElementById('hud').classList.toggle('hidden', !Save.showHud); }
+  if (ApexControls.matches('emotes',e.code) && Mode === 'racing') ApexFeatures.openEmotes();
+  if ((e.code==='KeyQ'||e.code==='KeyU') && window.ApexSessionData?.verified===true && ['admin','owner'].includes(window.ApexSessionData.role)) ApexFeatures.openAdmin();
   if (e.code === 'Tab' && Mode === 'racing') document.getElementById('tab-overlay').classList.remove('hidden');
   if (e.code === 'Escape') {
     if (Mode === 'racing') {
