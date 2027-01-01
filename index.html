@@ -329,6 +329,7 @@
       <button class="btn" onclick="UI.showMainMenu()">Назад</button>
     </div>
 
+    <div style="display:flex;justify-content:flex-end;margin:8px 0"><button class="btn btn-primary" onclick="ApexShop.open()">🛒 Открыть магазин деталей</button></div>
     <div class="garage-tabs">
       <button class="btn btn-active" data-gtab="engine" onclick="UI.setGarageTab('engine', this)">Двигатель</button>
       <button class="btn" data-gtab="aero" onclick="UI.setGarageTab('aero', this)">Спойлер</button>
@@ -659,11 +660,12 @@ const CARS = [
   { id: 'apex_omega', name: 'APEX OMEGA Founder Edition', desc: 'Суперлимитированный гиперкар из набора Founder Omega.', length: 4.82, width: 2.16, height: 1.08, wheelBase: 2.86, baseMass: 1090, baseGrip: 1.48, cabinStart: -0.91, cabinEnd: 0.78, roofH: 0.43, hoodH: 0.49, defaultColor: '#facc15', defaultEngine: 'V12', defaultDrive: 'AWD' }
 ];
 const ENGINES = {
-  V2:  { name: 'V2 Eco',   hp: 190, torque: 210, maxSpeed: 205, mass: 75,  accel: 12.5, pitchBase: 55,  pitchMul: 140, wave: 'triangle', fuel: 'Низкий' },
-  V6:  { name: 'V6 Twin',  hp: 380, torque: 420, maxSpeed: 258, mass: 135, accel: 17.5, pitchBase: 68,  pitchMul: 185, wave: 'sawtooth', fuel: 'Средний' },
-  V8:  { name: 'V8 Race',  hp: 560, torque: 610, maxSpeed: 298, mass: 185, accel: 22.0, pitchBase: 52,  pitchMul: 195, wave: 'sawtooth', fuel: 'Высокий' },
-  V10: { name: 'V10 GT',   hp: 710, torque: 680, maxSpeed: 332, mass: 205, accel: 25.5, pitchBase: 82,  pitchMul: 255, wave: 'sawtooth', fuel: 'Очень высокий' },
-  V12: { name: 'V12 Hyper',hp: 920, torque: 840, maxSpeed: 368, mass: 250, accel: 29.0, pitchBase: 95,  pitchMul: 295, wave: 'square',   fuel: 'Экстрим' }
+  V2:  { name: 'V2 Eco', hp: 90, torque: 120, maxSpeed: 100, mass: 75, accel: 7.5, pitchBase: 55, pitchMul: 140, wave: 'triangle', fuel: 'Низкий', price: 0 },
+  V4:  { name: 'V4 Sport', hp: 170, torque: 210, maxSpeed: 155, mass: 105, accel: 11.0, pitchBase: 60, pitchMul: 155, wave: 'triangle', fuel: 'Низкий', price: 2500 },
+  V6:  { name: 'V6 Twin', hp: 280, torque: 340, maxSpeed: 205, mass: 135, accel: 15.0, pitchBase: 68, pitchMul: 185, wave: 'sawtooth', fuel: 'Средний', price: 6000 },
+  V8:  { name: 'V8 Race', hp: 430, torque: 510, maxSpeed: 255, mass: 185, accel: 19.0, pitchBase: 52, pitchMul: 195, wave: 'sawtooth', fuel: 'Высокий', price: 12000 },
+  V10: { name: 'V10 GT', hp: 590, torque: 680, maxSpeed: 300, mass: 205, accel: 23.0, pitchBase: 82, pitchMul: 255, wave: 'sawtooth', fuel: 'Очень высокий', price: 22000 },
+  V12: { name: 'V12 Hyper', hp: 760, torque: 840, maxSpeed: 340, mass: 250, accel: 26.0, pitchBase: 95, pitchMul: 295, wave: 'square', fuel: 'Экстрим', price: 40000 }
 };
 const SPOILERS = {
   none:   { name: 'Без спойлера',           downforce: 0.0,  drag: 0.00 },
@@ -682,10 +684,10 @@ const TRACKS = [
 ];
 
 const DEFAULT_SAVE = {
-  carId: 'apex_gt', trackId: 'nurburgring', engine: 'V8', spoiler: 'medium',
+  carId: 'apex_gt', trackId: 'nurburgring', engine: 'V2', spoiler: 'none',
   customWidth: 1.00, customLength: 1.00, customRoof: 1.00, customHeight: 1.00,
-  bodyColor: '#e11d48', rimColor: '#e2e8f0', rimStyle: '5spoke', tireType: 'sport',
-  frontBumper: 'sport', rearBumper: 'diffuser', exhaust: 'dual', tint: 'medium',
+  bodyColor: '#e11d48', rimColor: '#e2e8f0', rimStyle: '5spoke', tireType: 'street',
+  frontBumper: 'stock', rearBumper: 'stock', exhaust: 'dual', tint: 'medium',
   drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', mapMarkerColor: '#ef4444', decal: 'stripes',
   quality: 'high', weather: 'clear', volume: 0.7, showHud: true, coins: 0, bestTimes: {}
 };
@@ -2013,8 +2015,44 @@ function animate(now) {
 }
 
 let _plateTimer = null;
+const ApexShop = {
+  async request(action, item_id) {
+    const {data:{session}}=await apexSupabase.auth.getSession();
+    if(!session)throw new Error('Сначала войди в аккаунт.');
+    const res=await fetch(SUPABASE_URL+'/functions/v1/apex-shop',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,item_id})});
+    const data=await res.json();if(!res.ok)throw new Error(data.error||'Ошибка магазина.');return data;
+  },
+  async refreshInventory() {
+    try { const data=await this.request('inventory');window.ApexSessionData=window.ApexSessionData||{};window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';return data; }
+    catch(e){console.warn('Shop inventory:',e);return null;}
+  },
+  async buy(item) {
+    try {const data=await this.request('buy',item);window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';else window.ApexSessionData.coins=data.coins;updateCoinCounter();Garage.renderControls();toast('Покупка успешна! Деталь добавлена в гараж.');}
+    catch(e){toast(e.message);}
+  },
+  async open() {
+    const data=await this.refreshInventory();
+    const catalog=[
+      ['Двигатели','engine_v2','V2 Eco — 100 км/ч',0],['Двигатели','engine_v4','V4 Sport — 155 км/ч',2500],['Двигатели','engine_v6','V6 Twin — 205 км/ч',6000],['Двигатели','engine_v8','V8 Race — 255 км/ч',12000],['Двигатели','engine_v10','V10 GT — 300 км/ч',22000],['Двигатели','engine_v12','V12 Hyper — 340 км/ч',40000],
+      ['Аэродинамика','spoiler_none','Без спойлера',0],['Аэродинамика','spoiler_small','Маленький спортивный',1200],['Аэродинамика','spoiler_medium','Средний спойлер',2800],['Аэродинамика','spoiler_large','Большой гоночный',5000],['Аэродинамика','spoiler_gt','GT-спойлер',8000],['Аэродинамика','spoiler_active','Регулируемое антикрыло',15000],
+      ['Привод','drive_rwd','Задний привод RWD',0],['Привод','drive_fwd','Передний привод FWD',1800],['Привод','drive_awd','Полный привод AWD',5000],
+      ['Кузов','bumper_front_stock','Передний бампер — сток',0],['Кузов','bumper_front_sport','Передний бампер — спорт',1800],['Кузов','bumper_front_race','Передний бампер — гоночный',4200],['Кузов','bumper_rear_stock','Задний бампер — сток',0],['Кузов','bumper_rear_diffuser','Задний бампер — диффузор',2200],['Кузов','bumper_rear_race','Задний бампер — гоночный',4800],
+      ['Шины и диски','tire_street','Дорожные шины',0],['Шины и диски','tire_sport','Спортивные шины',900],['Шины и диски','tire_slick','Слики',2500],['Шины и диски','rim_5spoke','5-спицевые диски',0],['Шины и диски','rim_multi','Многоспицевые диски',1000],['Шины и диски','rim_dish','Глубокие диски',1800],
+      ['Стёкла','tint_light','Лёгкая тонировка',0],['Стёкла','tint_medium','Средняя тонировка',500],['Стёкла','tint_dark','Тёмная тонировка',1000],
+      ['Подвеска','suspension_height','Изменение высоты подвески (одна настройка)',200],['Подвеска','suspension_stiffness','Изменение жёсткости подвески (одна настройка)',200]
+    ];
+    const root=document.createElement('div');root.id='apex-shop-modal';root.className='overlay active';root.style.zIndex='150';root.innerHTML='<div class="glass" style="width:min(900px,94vw);max-height:86vh;overflow:auto;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="font-racing">МАГАЗИН APEX</h2><button class="btn" id="apex-shop-close">✕</button></div><p style="color:#aab6c8">Купленные детали разблокируются в гараже. Администраторы покупают товары бесплатно.</p><div id="apex-shop-items" class="grid-3"></div></div>';document.body.append(root);
+    root.querySelector('#apex-shop-close').onclick=()=>root.remove();
+    const owned=new Set(window.ApexSessionData?.inventory||[]),grid=root.querySelector('#apex-shop-items');
+    grid.innerHTML=catalog.map(([cat,id,name,price])=>{const has=owned.has(id),admin=['admin','owner'].includes(window.ApexSessionData?.role);return `<article class="glass" style="padding:12px"><small style="color:#f97316">${cat}</small><b style="display:block;margin:6px 0">${name}</b><div style="font-size:12px;color:#cbd5e1;margin-bottom:10px">${has?'Уже куплено':price===0?'Бесплатно':price.toLocaleString('ru-RU')+' монет'}</div><button class="btn ${has?'':'btn-primary'}" style="width:100%" ${has?'disabled':''} data-buy="${id}">${has?'КУПЛЕНО':admin&&price>0?'ЗАБРАТЬ БЕСПЛАТНО':price===0?'ПОЛУЧИТЬ':'КУПИТЬ'}</button></article>`;}).join('');
+    grid.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>this.buy(b.dataset.buy));
+  }
+};
+window.ApexShop=ApexShop;
+
 const Garage = {
-  open() {
+  async open() {
+    await ApexShop.refreshInventory();
     Mode = 'garage'; worldGroup.visible = false; garageGroup.visible = true; applyWeather('clear');
     createPlayerEntity(); playerCar.pos.set(0, 0, 0);
     playerCar.mesh.root.position.set(0, 0, 0); playerCar.mesh.root.rotation.y = 0;
@@ -2045,6 +2083,10 @@ const Garage = {
     _plateTimer = setTimeout(() => this.rebuild(), 180);
   },
   setProp(k, v) {
+    const ownedNow=new Set(window.ApexSessionData?.inventory||[]);
+    const required={engine:{V2:'engine_v2',V4:'engine_v4',V6:'engine_v6',V8:'engine_v8',V10:'engine_v10',V12:'engine_v12'},spoiler:Object.fromEntries(Object.keys(SPOILERS).map(x=>[x,'spoiler_'+x])),drivetrain:{RWD:'drive_rwd',FWD:'drive_fwd',AWD:'drive_awd'},frontBumper:{stock:'bumper_front_stock',sport:'bumper_front_sport',race:'bumper_front_race'},rearBumper:{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser'},tireType:{street:'tire_street',sport:'tire_sport',slick:'tire_slick'},rimStyle:{'5spoke':'rim_5spoke',multi:'rim_multi',dish:'rim_dish'},tint:{light:'tint_light',medium:'tint_medium',dark:'tint_dark'}};
+    const req=required[k]?.[v];
+    if(req&&!ownedNow.has(req)){toast('Сначала купи эту деталь в магазине.');this.renderControls();return;}
     if (k === 'mapMarkerColor' && !(window.ApexSessionData && window.ApexSessionData.verified === true && ['admin','owner'].includes(window.ApexSessionData.role))) {
       toast('Менять цвет точки может только администратор.');
       return;
@@ -2096,12 +2138,16 @@ const Garage = {
     document.getElementById('g-custom-roof').value = Save.customRoof || 1;
     document.getElementById('g-custom-height').value = Save.customHeight || 1;
     document.getElementById('g-stiff').value = Save.suspStiff;
-    document.getElementById('g-engines').innerHTML = Object.entries(ENGINES).map(([k,e]) =>
-      `<button class="btn ${Save.engine===k?'btn-active':''}" style="justify-content:space-between;" onclick="Garage.setProp('engine','${k}'); Garage.renderControls();"><span><b>${e.name}</b></span><span style="font-size:12px; color:#cbd5e1;">${e.hp} л.с. • ${e.maxSpeed} км/ч</span></button>`
-    ).join('');
-    document.getElementById('g-spoilers').innerHTML = Object.entries(SPOILERS).map(([k,s]) =>
-      `<button class="btn ${Save.spoiler===k?'btn-active':''}" style="justify-content:space-between;" onclick="Garage.setProp('spoiler','${k}'); Garage.renderControls();"><span>${s.name}</span><span style="font-size:12px; color:#cbd5e1;">Прижим +${Math.round(s.downforce*100)}%</span></button>`
-    ).join('');
+    const owned = new Set(window.ApexSessionData?.inventory || ['engine_v2','spoiler_none','drive_rwd','bumper_front_stock','bumper_rear_stock','tire_street','rim_5spoke','tint_light']);
+    document.getElementById('g-engines').innerHTML = Object.entries(ENGINES).map(([k,e]) => {
+      const item='engine_'+k.toLowerCase(), unlocked=owned.has(item), selected=Save.engine===k;
+      return `<button class="btn ${selected?'btn-active':''}" style="justify-content:space-between;" ${unlocked?`onclick="Garage.setProp('engine','${k}'); Garage.renderControls();"`:'disabled'}><span><b>${e.name}</b> ${unlocked?'':'🔒 '+e.price.toLocaleString('ru-RU')+' монет'}</span><span style="font-size:12px;color:#cbd5e1;">${e.hp} л.с. • ${e.maxSpeed} км/ч</span></button>`;
+    }).join('');
+    const spoilerPrices={none:0,small:1200,medium:2800,large:5000,gt:8000,active:15000};
+    document.getElementById('g-spoilers').innerHTML = Object.entries(SPOILERS).map(([k,sp]) => {
+      const unlocked=owned.has('spoiler_'+k),price=spoilerPrices[k]||0;
+      return `<button class="btn ${Save.spoiler===k?'btn-active':''}" style="justify-content:space-between;" ${unlocked?`onclick="Garage.setProp('spoiler','${k}'); Garage.renderControls();"`:'disabled'}><span>${sp.name} ${unlocked?'':'🔒 '+price.toLocaleString('ru-RU')+' монет'}</span><span style="font-size:12px;color:#cbd5e1;">Прижим +${Math.round(sp.downforce*100)}%</span></button>`;
+    }).join('');
     document.getElementById('g-body-colors').innerHTML = BODY_COLORS.map(c => `<div class="swatch ${Save.bodyColor===c?'active':''}" style="background:${c}" onclick="Garage.setProp('bodyColor','${c}'); Garage.renderControls();"></div>`).join('');
     document.getElementById('g-rim-colors').innerHTML = RIM_COLORS.map(c => `<div class="swatch ${Save.rimColor===c?'active':''}" style="background:${c}" onclick="Garage.setProp('rimColor','${c}'); Garage.renderControls();"></div>`).join('');
     ['FWD','RWD','AWD'].forEach(d => document.getElementById('drv-'+d).classList.toggle('btn-active', Save.drivetrain === d));
@@ -2542,7 +2588,7 @@ const Auth={
    const response=await fetch(SUPABASE_URL+'/functions/v1/apex-account',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:this.mode,username,password,car_number:isRegister?Number(profileNumber||0):undefined})});
    const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось выполнить вход.');
    const {error:sessionError}=await apexSupabase.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});if(sessionError)throw sessionError;
-   this.account=result.user;window.ApexSessionData={verified:true,role:result.user.role,username:result.user.username,userId:result.user.id,coins:result.user.coins};
+   this.account=result.user;window.ApexSessionData={verified:true,role:result.user.role,username:result.user.username,userId:result.user.id,coins:result.user.coins,inventory:[]};
    Save.raceNumber=String(result.user.car_number??'0');persistSave();
    this.enterGame();
   }catch(e){error.textContent=e.message||'Ошибка соединения с сервером.';}
@@ -2559,7 +2605,7 @@ const Auth={
    if(profile.account_status!=='active'){await apexSupabase.auth.signOut({scope:'local'});this.account=null;this.show();document.getElementById('account-error').textContent='Этот аккаунт отключён.';return;}
    this.account={id:profile.id,username:profile.username,role:profile.role,coins:profile.coins,car_number:profile.car_number};
    Save.raceNumber=String(profile.car_number??'0');persistSave();
-   window.ApexSessionData={verified:true,role:profile.role,username:profile.username,userId:profile.id,coins:profile.coins};this.enterGame();
+   window.ApexSessionData={verified:true,role:profile.role,username:profile.username,userId:profile.id,coins:profile.coins,inventory:[]};this.enterGame();await ApexShop.refreshInventory();
   }catch(e){
    console.error('Apex auth restore failed:',e);
    this.account=null;this.show();
