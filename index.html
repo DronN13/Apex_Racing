@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
 <style>
   :root {
@@ -695,7 +696,7 @@ const DEFAULT_SAVE = {
   customWidth: 1.00, customLength: 1.00, customRoof: 1.00, customHeight: 1.00,
   bodyColor: '#e11d48', rimColor: '#e2e8f0', rimStyle: '5spoke', tireType: 'street',
   frontBumper: 'stock', rearBumper: 'stock', exhaust: 'dual', exhaustOffset: 0, tint: 'none',
-  drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', mapMarkerColor: '#ef4444', decal: 'none', decals: [],
+  drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', mapMarkerColor: '#ef4444', decal: 'none', decals: [], customParts: [],
   quality: 'high', weather: 'clear', volume: 0.7, showHud: true, coins: 0, bestTimes: {}
 };
 let Save = loadSave();
@@ -2736,17 +2737,19 @@ const ApexPrivateAssets={
  async loadImage(element,path){const url=await this.getSignedUrl(path);element.src=url;return url;},
  async loadPublishedStickers(){
   const result=await this.manage('list_public');
-  const assets=result.assets||[],map={};
+  const assets=result.assets||[],stickers={},parts={};
   for(const asset of assets){
     try{
       const file=asset.path.split('/').pop(),base=file.replace(/^\d+_/,'').replace(/\.[^.]+$/,'');
       const id='custom_'+file.replace(/[^A-Za-z0-9_]/g,'_');
       const url=await this.getSignedUrl(asset.path);
-      map[id]={id,name:base.replace(/[_-]+/g,' '),path:asset.path,url};
+      const item={id,name:base.replace(/[_-]+/g,' '),path:asset.path,url};
+      if(asset.path.includes('/stickers/'))stickers[id]=item;
+      if(asset.path.includes('/parts/'))parts[id]=item;
     }catch(_){}
   }
-  window.ApexCustomDecals=map;
-  return map;
+  window.ApexCustomDecals=stickers;window.ApexCustomParts=parts;
+  return {stickers,parts};
  },
  async manage(action,path=''){
   const {data}=await apexSupabase.auth.getSession();if(!data.session)throw new Error('Требуется вход в аккаунт.');
