@@ -2158,6 +2158,12 @@ const Game = {
   startPractice(){raceCfg.practice=true;raceCfg.laps=999999;raceCfg.diff='easy';raceCfg.weather='clear';Save.trackId='test_park';persistSave();this.launchRace();},
   launchRace() {
     this.clearTimers();
+    if (Multiplayer.room) {
+      raceCfg.practice = false;
+      raceCfg.laps = Math.max(1, Math.min(5, Number(Multiplayer.room.race_laps) || 3));
+      raceCfg.diff = ['easy','medium','hard'].includes(Multiplayer.room.race_difficulty) ? Multiplayer.room.race_difficulty : 'medium';
+      Save.trackId = Multiplayer.room.track_id;
+    }
     Sound.init();
     UI.hideAll();
     garageGroup.visible = false; worldGroup.visible = true;
@@ -2474,8 +2480,10 @@ const Multiplayer={
  async toggleReady(){this.ready=!this.ready;await this.updatePresence();if(this.channel)await this.channel.send({type:'broadcast',event:'lobby-refresh',payload:{}});},
  async startRace(){
   if(!this.room||this.room.host_id!==Auth.account.id)return;
-  const {error}=await apexSupabase.from('game_rooms').update({status:'racing',started_at:new Date().toISOString()}).eq('id',this.room.id);
+  const roomRaceSettings={race_laps:3,race_difficulty:'medium'};
+  const {error}=await apexSupabase.from('game_rooms').update({status:'racing',started_at:new Date().toISOString(),...roomRaceSettings}).eq('id',this.room.id);
   if(error){this.status('Ошибка старта: '+error.message);return;}
+  Object.assign(this.room,roomRaceSettings);
   await this.channel.send({type:'broadcast',event:'race-start',payload:{}});this.close();Game.launchRace();
  },
  renderChatMessage(message){
