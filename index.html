@@ -1627,6 +1627,10 @@ const ApexControls = (() => {
       pad.addEventListener('pointermove',e=>{if(e.buttons)move(e);});
       const reset=()=>{touch.steer=0;knob.style.transform='translateX(0px)';};
       pad.addEventListener('pointerup',reset);pad.addEventListener('pointercancel',reset);
+      const actions=el.children[1];
+      if(window.ApexSessionData?.verified===true&&['admin','owner'].includes(window.ApexSessionData.role)&&!el.querySelector('#apex-touch-admin')){
+        const adminBtn=document.createElement('button');adminBtn.id='apex-touch-admin';adminBtn.textContent='U · ADMIN';adminBtn.style.cssText='height:42px;padding:0 10px;border-radius:12px;background:rgba(234,179,8,.8);color:#111827;border:2px solid white;font-weight:900;';adminBtn.onclick=()=>ApexFeatures.openAdmin();actions.append(adminBtn);
+      }
       const gas=el.querySelector('#apex-touch-gas'),brake=el.querySelector('#apex-touch-brake');
       gas.addEventListener('pointerdown',e=>{gas.setPointerCapture(e.pointerId);touch.throttle=1;});['pointerup','pointercancel','lostpointercapture'].forEach(t=>gas.addEventListener(t,()=>touch.throttle=0));
       brake.addEventListener('pointerdown',e=>{brake.setPointerCapture(e.pointerId);touch.brake=1;});['pointerup','pointercancel','lostpointercapture'].forEach(t=>brake.addEventListener(t,()=>touch.brake=0));
@@ -2743,7 +2747,7 @@ const ApexPresence = (() => {
       await apexSupabase.from('player_presence').upsert({
         user_id:Auth.account.id,last_seen:new Date().toISOString(),
         room_id:Multiplayer?.room?.id||null,
-        car_config:{carId:Save.carId,engine:Save.engine,spoiler:Save.spoiler,drivetrain:Save.drivetrain,bodyColor:Save.bodyColor,rimColor:Save.rimColor}
+        car_config:{carId:Save.carId,engine:Save.engine,spoiler:Save.spoiler,drivetrain:Save.drivetrain,bodyColor:Save.bodyColor,rimColor:Save.rimColor,mode:Mode}
       },{onConflict:'user_id'});
     }catch(_){}
   }
@@ -2819,6 +2823,7 @@ const Auth={
 window.ApexTestMode={
  active:false,originalAccount:null,originalSession:null,originalSave:null,
  start(){
+  ApexPresence.stop();
   const session=window.ApexSessionData;
   if(!session||session.verified!==true||!['admin','owner'].includes(session.role)){toast('Тестовый режим доступен только администратору.');return;}
   if(this.active)return;
@@ -2851,7 +2856,7 @@ window.ApexTestMode={
   const banner=document.getElementById('apex-test-banner');if(banner){banner.classList.add('hidden');banner.style.removeProperty('display');}
   const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(Auth.account?.role)?'inline-flex':'none';
   document.getElementById('account-chip-name').textContent='👤 '+(Auth.account?.username||'Игрок');
-  createPlayerEntity();updateCoinCounter();UI.showMainMenu();
+  createPlayerEntity();updateCoinCounter();UI.showMainMenu();ApexPresence.start();
   toast('Тестовый режим завершён. Возвращён основной аккаунт.');
  }
 };
