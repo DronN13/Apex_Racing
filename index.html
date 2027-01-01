@@ -2462,7 +2462,7 @@ const ApexShop = {
         const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x101827,roughness:.82,metalness:.15}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;scene.add(floor);
         const resize=()=>{const w=canvas.clientWidth||800,h=canvas.clientHeight||600;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};resize();window.addEventListener('resize',resize);window.__apexCarsShowroomResize=resize;
         canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId);});
-        canvas.addEventListener('pointermove',e=>{if(!dragging||!model)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;model.root.rotation.y+=dx*.012;model.root.rotation.x=Math.max(-.65,Math.min(.65,model.root.rotation.x+dy*.009));});
+        canvas.addEventListener('pointermove',e=>{if(!dragging||!model)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;model.root.rotation.y+=dx*.012;model.root.rotation.x+=dy*.009;});
         const stopDrag=()=>{dragging=false;};canvas.addEventListener('pointerup',stopDrag);canvas.addEventListener('pointercancel',stopDrag);canvas.addEventListener('lostpointercapture',stopDrag);
         const animate=()=>{if(!root.isConnected||!root.classList.contains('apex-shop-showroom'))return;frame=requestAnimationFrame(animate);window.__apexCarsShowroomFrame=frame;if(model&&!dragging)model.root.rotation.y+=.003;renderer.render(scene,camera);};animate();
         drawInfo();
