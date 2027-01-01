@@ -403,6 +403,7 @@
           <select id="g-rear-bumper" onchange="Garage.setProp('rearBumper', this.value)">
             <option value="stock">Сток</option>
             <option value="diffuser">С диффузором</option>
+            <option value="race">Гоночный</option>
           </select>
         </div>
         <div>
@@ -412,9 +413,10 @@
             <option value="quad">Четверной</option>
             <option value="center">Центральный</option>
           </select>
-          <label class="field-label">Смещение труб выхлопа</label>
-          <input id="g-exhaust-offset" type="range" min="-0.45" max="0.45" step="0.01" onchange="Garage.setProp('exhaustOffset', parseFloat(this.value))" />
-          <div id="g-exhaust-offset-lock" style="font-size:10px;color:#94a3b8">Требуется покупка регулировки выхлопа.</div>
+          <div id="g-exhaust-offset-wrap" style="display:none">
+            <label class="field-label">Смещение труб выхлопа</label>
+            <input id="g-exhaust-offset" type="range" min="-0.45" max="0.45" step="0.01" onchange="Garage.setProp('exhaustOffset', parseFloat(this.value))" />
+          </div>
         </div>
         <div>
           <label class="field-label">Тонировка стёкол</label>
@@ -2082,7 +2084,7 @@ const Garage = {
   },
   setProp(k, v) {
     const ownedNow=new Set(window.ApexSessionData?.inventory||[]);
-    const required={engine:{V2:'engine_v2',V4:'engine_v4',V6:'engine_v6',V8:'engine_v8',V10:'engine_v10',V12:'engine_v12'},spoiler:Object.fromEntries(Object.keys(SPOILERS).map(x=>[x,'spoiler_'+x])),drivetrain:{RWD:'drive_rwd',FWD:'drive_fwd',AWD:'drive_awd'},frontBumper:{stock:'bumper_front_stock',sport:'bumper_front_sport',race:'bumper_front_race'},rearBumper:{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser'},tireType:{street:'tire_street',sport:'tire_sport',slick:'tire_slick'},rimStyle:{'5spoke':'rim_5spoke',multi:'rim_multi',dish:'rim_dish'},tint:{light:'tint_light',medium:'tint_medium',dark:'tint_dark'},exhaust:{dual:'exhaust_dual',quad:'exhaust_quad',center:'exhaust_center'}};
+    const required={engine:{V2:'engine_v2',V4:'engine_v4',V6:'engine_v6',V8:'engine_v8',V10:'engine_v10',V12:'engine_v12'},spoiler:Object.fromEntries(Object.keys(SPOILERS).map(x=>[x,'spoiler_'+x])),drivetrain:{RWD:'drive_rwd',FWD:'drive_fwd',AWD:'drive_awd'},frontBumper:{stock:'bumper_front_stock',sport:'bumper_front_sport',race:'bumper_front_race'},rearBumper:{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser',race:'bumper_rear_race'},tireType:{street:'tire_street',sport:'tire_sport',slick:'tire_slick'},rimStyle:{'5spoke':'rim_5spoke',multi:'rim_multi',dish:'rim_dish'},tint:{light:'tint_light',medium:'tint_medium',dark:'tint_dark'},exhaust:{dual:'exhaust_dual',quad:'exhaust_quad',center:'exhaust_center'}};
     const req=required[k]?.[v];
     if(req&&!ownedNow.has(req)){toast('Сначала купи эту деталь в магазине.');this.renderControls();return;}
     if(k==='exhaustOffset'&&!ownedNow.has('exhaust_offset')){toast('Сначала купи регулировку выхлопа.');this.renderControls();return;}
@@ -2153,7 +2155,7 @@ const Garage = {
     filterOwned('g-rear-bumper',{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser',race:'bumper_rear_race'},'stock');
     filterOwned('g-exhaust',{dual:'exhaust_dual',quad:'exhaust_quad',center:'exhaust_center'},'dual');
     filterOwned('g-tint',{light:'tint_light',medium:'tint_medium',dark:'tint_dark'},'light');
-    const exhaustOffsetOwned=owned.has('exhaust_offset');document.getElementById('g-exhaust-offset').disabled=!exhaustOffsetOwned;document.getElementById('g-exhaust-offset-lock').textContent=exhaustOffsetOwned?'Регулировка куплена.':'Купи «Регулировка выхлопа» в магазине.';
+    const exhaustOffsetOwned=owned.has('exhaust_offset');document.getElementById('g-exhaust-offset-wrap').style.display=exhaustOffsetOwned?'block':'none';
     const summary=document.getElementById('g-decals-summary');if(summary)summary.textContent='Наклеек на кузове: '+(Save.decals||[]).length;
     document.getElementById('g-engines').innerHTML = Object.entries(ENGINES).map(([k,e]) => {
       const item='engine_'+k.toLowerCase(), unlocked=owned.has(item), selected=Save.engine===k;
