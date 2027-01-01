@@ -2327,6 +2327,7 @@ const ApexShop = {
     if(window.ApexTestMode?.active){toast('Магазин недоступен в тестовом режиме.');return;}
     const data=await this.refreshInventory();
     const catalog=[
+      ['Наборы','founder_omega_bundle','APEX OMEGA — Founder Bundle',100000],
       ['Двигатели','engine_v2','V2 Eco — 100 км/ч',0],['Двигатели','engine_v4','V4 Sport — 155 км/ч',2500],['Двигатели','engine_v6','V6 Twin — 205 км/ч',6000],['Двигатели','engine_v8','V8 Race — 255 км/ч',12000],['Двигатели','engine_v10','V10 GT — 300 км/ч',22000],['Двигатели','engine_v12','V12 Hyper — 340 км/ч',40000],
       ['Аэродинамика','spoiler_none','Без спойлера',0],['Аэродинамика','spoiler_small','Маленький спортивный',1200],['Аэродинамика','spoiler_medium','Средний спойлер',2800],['Аэродинамика','spoiler_large','Большой гоночный',5000],['Аэродинамика','spoiler_gt','GT-спойлер',8000],['Аэродинамика','spoiler_active','Регулируемое антикрыло',15000],
       ['Привод','drive_rwd','Задний привод RWD',0],['Привод','drive_fwd','Передний привод FWD',1800],['Привод','drive_awd','Полный привод AWD',5000],
