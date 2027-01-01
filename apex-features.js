@@ -76,6 +76,7 @@
   const api=()=>window.ApexBackend||null;
   const shop=()=>{if(window.ApexShop)window.ApexShop.open();else if(typeof toast==='function')toast('Магазин загружается.');};
   const openEmotes=()=>{
+    if(!Array.isArray(window.ApexSessionData?.inventory)&&window.ApexShop){window.ApexShop.refreshInventory().then(()=>{if(Array.isArray(window.ApexSessionData?.inventory))openEmotes();else if(typeof toast==='function')toast('Не удалось загрузить наборы эмоций.');});return;}
     const old=document.getElementById('af-emotes');if(old){old.remove();return;}
     const inventory=window.ApexSessionData?.inventory||[];
     const ownedPacks=Object.keys(packs).filter(k=>k==='starter'||inventory.includes(k));
