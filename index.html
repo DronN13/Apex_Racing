@@ -577,15 +577,15 @@
 <div id="hud" class="overlay hidden">
   <div class="hud-top">
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
-      <div class="glass hud-chip">
+      <div id="hud-position-card" class="glass hud-chip">
         <div style="font-size:11px; color:var(--muted);">ПОЗИЦИЯ</div>
         <div class="font-racing" style="font-size:28px; font-weight:900;"><span id="h-pos">1</span><span style="font-size:15px; color:var(--muted);">/4</span></div>
       </div>
-      <div class="glass hud-chip">
+      <div id="hud-lap-card" class="glass hud-chip">
         <div style="font-size:11px; color:var(--muted);">КРУГ</div>
         <div class="font-racing" style="font-size:28px; font-weight:900;"><span id="h-lap">1</span><span style="font-size:15px; color:var(--muted);">/<span id="h-total-laps">3</span></span></div>
       </div>
-      <div class="glass hud-chip">
+      <div id="hud-time-card" class="glass hud-chip">
         <div style="font-size:11px; color:var(--muted);">ВРЕМЯ КРУГА</div>
         <div class="font-racing" id="h-time" style="font-size:22px; font-weight:800;">00:00.00</div>
         <div style="font-size:11px; color:#22c55e;">Лучшее: <span id="h-best">--:--.--</span></div>
@@ -816,17 +816,7 @@ const Sound = {
     o.start(); o.stop(this.ctx.currentTime + dur);
   },
   shift() { this.init(); if (!this.ctx) return; this.beep(180, 0.06); },
-  crash(intensity = 0.5) {
-    this.init(); if (!this.ctx) return;
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(110, this.ctx.currentTime);
-    o.frequency.exponentialRampToValueAtTime(28, this.ctx.currentTime + 0.18);
-    g.gain.setValueAtTime(Math.min(0.28, 0.1 + intensity * 0.2), this.ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2);
-    o.connect(g); g.connect(this.master);
-    o.start(); o.stop(this.ctx.currentTime + 0.21);
-  }
+  crash() { /* Collision sound intentionally removed. */ }
 };
 
 function createAsphaltTexture() {
@@ -1490,16 +1480,23 @@ function buildTrack(trackDef) {
     }
   }
   const jumpPads=[];
+  const jumpRamps=[];
+  const structures=[];
   if(trackDef.id==='test_park'){
     [34,88,150,210].forEach((idx,n)=>{
       const sm=samples[idx],group=new THREE.Group();group.position.copy(sm.p);group.lookAt(sm.p.clone().add(sm.tan));
-      const rampMat=new THREE.MeshStandardMaterial({color:n%2?0xf97316:0x38bdf8,metalness:.35,roughness:.4,emissive:n%2?0x7c2d12:0x075985,emissiveIntensity:.35});
-      const ramp=new THREE.Mesh(new THREE.BoxGeometry(width*.58,1.0,9),rampMat);ramp.position.set(0,.35,0);ramp.rotation.x=-.20;ramp.castShadow=true;group.add(ramp);
-      const stripe=new THREE.Mesh(new THREE.BoxGeometry(width*.58+.2,.08,1.0),new THREE.MeshBasicMaterial({color:0xf8fafc}));stripe.position.set(0,.9,2.5);group.add(stripe);
+      const rampMat=new THREE.MeshStandardMaterial({color:n%2?0xf97316:0x64748b,metalness:.18,roughness:.82});
+      const ramp=new THREE.Mesh(new THREE.BoxGeometry(15,1.1,15),rampMat);
+      ramp.position.set(0,.45,0);ramp.rotation.x=-0.24;ramp.castShadow=true;ramp.receiveShadow=true;group.add(ramp);
+      const sideMat=new THREE.MeshStandardMaterial({color:0x475569,roughness:.9});
+      for(const side of [-1,1]){
+        const wall=new THREE.Mesh(new THREE.BoxGeometry(.65,1.8,15),sideMat);
+        wall.position.set(side*7.7,.85,0);wall.castShadow=true;group.add(wall);
+      }
       worldGroup.add(group);
-      const pad=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,.18,24),new THREE.MeshStandardMaterial({color:0x22d3ee,emissive:0x0891b2,emissiveIntensity:1.2,metalness:.5,roughness:.25}));
-      pad.position.copy(sm.p).addScaledVector(sm.tan,13);pad.position.y+=.2;worldGroup.add(pad);
-      jumpPads.push({x:pad.position.x,z:pad.position.z,r:4.2,power:15.5});
+      const trigger=sm.p.clone().addScaledVector(sm.tan,5);
+      jumpRamps.push({x:trigger.x,z:trigger.z,r:7.5,power:0.48});
+      structures.push({x:sm.p.x,z:sm.p.z,type:'ramp'});
     });
     const coneMat=new THREE.MeshStandardMaterial({color:0xf97316,roughness:.65});
     for(let i=0;i<24;i++){
@@ -1529,7 +1526,7 @@ function buildTrack(trackDef) {
       }
     }
   }
-  activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, jumpPads, length: curve.getLength() };
+  activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, jumpPads, jumpRamps, structures, length: curve.getLength() };
 }
 
 let Mode = 'menu';
@@ -1734,9 +1731,12 @@ function updatePlayerPhysics(dt) {
     Sound.crash(Math.abs(fwdSpeed) / 60);
   }
   if(playerCar.jumpCooldown>0)playerCar.jumpCooldown=Math.max(0,playerCar.jumpCooldown-dt);
-  if(activeTrack.jumpPads?.length&&playerCar.jumpCooldown<=0&&Math.abs(fwdSpeed)>7){
-    const pad=activeTrack.jumpPads.find(p=>{const dx=playerCar.pos.x-p.x,dz=playerCar.pos.z-p.z;return dx*dx+dz*dz<p.r*p.r;});
-    if(pad){playerCar.jumpVelocity=pad.power;playerCar.jumpCooldown=1.6;toast('Трамплин!');}
+  if(activeTrack.jumpRamps?.length&&playerCar.jumpCooldown<=0&&Math.abs(fwdSpeed)>7){
+    const ramp=activeTrack.jumpRamps.find(p=>{const dx=playerCar.pos.x-p.x,dz=playerCar.pos.z-p.z;return dx*dx+dz*dz<p.r*p.r;});
+    if(ramp){
+      playerCar.jumpVelocity=Math.max(4,Math.abs(fwdSpeed)*ramp.power);
+      playerCar.jumpCooldown=1.25;
+    }
   }
   const groundY=cl.sample.p.y;
   if(playerCar.jumpVelocity!==0||playerCar.pos.y>groundY+.12){
@@ -2084,8 +2084,13 @@ function drawMinimap() {
   path();ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
   const marker=(x,z,label,color,r=5)=>{const px=tx(x),py=tz(z);ctx.save();ctx.shadowColor=color;ctx.shadowBlur=8;ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=1.5;ctx.strokeStyle='#f8fafc';ctx.stroke();if(label!==null){ctx.font='bold 8px Inter,Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(String(label),px,py);}ctx.restore();};
   const s0=activeTrack.samples[0];
-  marker(s0.p.x,s0.p.z,'S','#22c55e',6);
-  (activeTrack.checkpoints||[]).forEach((cp,i)=>marker(cp.p.x,cp.p.z,i+1,'#9ca3af',4));
+  if(!raceCfg.practice){
+    marker(s0.p.x,s0.p.z,'S','#22c55e',6);
+    (activeTrack.checkpoints||[]).forEach((cp,i)=>marker(cp.p.x,cp.p.z,i+1,'#9ca3af',4));
+  } else {
+    (activeTrack.jumpRamps||[]).forEach((r,i)=>marker(r.x,r.z,'R','#f97316',6));
+    (activeTrack.structures||[]).forEach((o,i)=>marker(o.x,o.z,'',' #38bdf8'.trim(),5));
+  }
   ctx.save();
   const fx=tx(s0.p.x)+10, fy=tz(s0.p.z);
   ctx.fillStyle='#22c55e'; ctx.beginPath(); ctx.arc(fx,fy,5,0,Math.PI*2); ctx.fill();
@@ -2101,6 +2106,10 @@ function drawMinimap() {
 }
 function updateHUD() {
   if (!playerCar || !Save.showHud) return;
+  const practiceHud = !!raceCfg.practice;
+  ['hud-position-card','hud-lap-card','hud-time-card'].forEach(id => {
+    const el=document.getElementById(id); if(el) el.style.display=practiceHud?'none':'';
+  });
   updateCoinCounter();
   document.getElementById('h-speed').textContent = Math.round(Math.abs(playerCar.speed * 3.6));
   document.getElementById('h-gear').textContent = playerCar.gear;
