@@ -122,7 +122,7 @@
   .light-yellow { background: #facc15 !important; box-shadow: 0 0 28px #facc15 !important; }
   .light-green { background: #22c55e !important; box-shadow: 0 0 28px #22c55e !important; }
 
-  select, input[type="text"], input[type="range"] {
+  select, input[type="text"], input[type="password"], input[type="range"] {
     width: 100%; padding: 9px 12px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,0.18); background: rgba(15,23,42,0.85); color: #fff;
     font-family: inherit; font-size: 13px;
@@ -508,6 +508,17 @@
       <div id="s-car-number-status" class="account-error" aria-live="polite"></div>
       <button id="s-car-number-save" class="btn btn-primary" style="width:100%;" onclick="Settings.changeCarNumber()">ИЗМЕНИТЬ НОМЕР</button>
       <div style="font-size:11px;color:var(--muted);margin-top:7px;">Номер от 1 до 999; 13 зарезервирован. Номер 0 сбрасывает номер машины. Каждый установленный номер может принадлежать только одному игроку.</div>
+      <div style="height:1px;background:rgba(255,255,255,.12);margin:14px 0;"></div>
+      <div style="font-weight:800;margin-bottom:8px;">БЕЗОПАСНОСТЬ</div>
+      <label class="field-label" for="s-password-current">Текущий пароль</label>
+      <input id="s-password-current" type="password" maxlength="128" autocomplete="current-password" placeholder="Введи текущий пароль" />
+      <label class="field-label" for="s-password-new">Новый пароль</label>
+      <input id="s-password-new" type="password" maxlength="128" autocomplete="new-password" placeholder="Минимум 8 символов" />
+      <label class="field-label" for="s-password-confirm">Повтори новый пароль</label>
+      <input id="s-password-confirm" type="password" maxlength="128" autocomplete="new-password" placeholder="Повтори новый пароль" />
+      <div id="s-password-status" class="account-error" aria-live="polite"></div>
+      <button id="s-password-save" class="btn btn-primary" style="width:100%;" onclick="Settings.changePassword()">ИЗМЕНИТЬ ПАРОЛЬ</button>
+      <div style="font-size:11px;color:var(--muted);margin-top:7px;">Для смены пароля нужно подтвердить текущий. Новый пароль должен содержать от 8 до 128 символов.</div>
     </div>
     <label class="field-label">Качество графики</label>
     <select id="s-quality" onchange="Settings.setQuality(this.value)">
@@ -2294,6 +2305,35 @@ applyGraphicsQuality(); toast('Качество графики обновлен�
       status.textContent='Номер машины успешно изменён.';
     }catch(e){status.textContent=e.message||'Ошибка соединения с сервером.';}
     finally{button.disabled=false;button.textContent='ИЗМЕНИТЬ НОМЕР';}
+  },
+  async changePassword() {
+    if(!Auth.isLoggedIn())return;
+    const currentInput=document.getElementById('s-password-current');
+    const newInput=document.getElementById('s-password-new');
+    const confirmInput=document.getElementById('s-password-confirm');
+    const status=document.getElementById('s-password-status');
+    const button=document.getElementById('s-password-save');
+    const current_password=currentInput.value;
+    const new_password=newInput.value;
+    if(!current_password){status.textContent='Введи текущий пароль.';return;}
+    if(new_password.length<8||new_password.length>128){status.textContent='Новый пароль должен содержать от 8 до 128 символов.';return;}
+    if(new_password!==confirmInput.value){status.textContent='Новые пароли не совпадают.';return;}
+    if(new_password===current_password){status.textContent='Новый пароль должен отличаться от текущего.';return;}
+    const {data}=await apexSupabase.auth.getSession();
+    if(!data.session){status.textContent='Сессия истекла. Войди снова.';return;}
+    button.disabled=true;button.textContent='ПРОВЕРКА...';status.textContent='';
+    try{
+      const response=await fetch(SUPABASE_URL+'/functions/v1/apex-account',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+data.session.access_token},
+        body:JSON.stringify({action:'change_password',current_password,new_password})
+      });
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'Не удалось изменить пароль.');
+      currentInput.value='';newInput.value='';confirmInput.value='';
+      status.textContent='Пароль успешно изменён.';
+    }catch(e){status.textContent=e.message||'Ошибка соединения с сервером.';}
+    finally{button.disabled=false;button.textContent='ИЗМЕНИТЬ ПАРОЛЬ';}
   },
   async changeUsername() {
     if(!Auth.isLoggedIn())return;
