@@ -195,7 +195,7 @@
     <div style="font-size:10px;line-height:1.5;color:rgba(255,255,255,.45);margin-top:8px;">Аккаунт хранится на сервере Apex Racing и доступен на других устройствах.</div>
   </div>
 </div>
-<div id="account-chip"><span id="account-chip-name"></span><button onclick="Auth.logout()">Выйти</button></div>
+<div id="account-chip"><span id="account-chip-name"></span><span id="account-chip-balance" style="font-weight:800;color:#facc15;margin:0 8px"></span><button onclick="Auth.logout()">Выйти</button></div>
 
 <div id="main-menu" class="overlay active">
   <div>
@@ -2892,14 +2892,34 @@ const Auth={
    document.getElementById('account-error').textContent='Не удалось восстановить вход. Сессия сохранена — проверь соединение и попробуй ещё раз.';
   }
  },
- enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(this.account.role)?'inline-flex':'none';updateCoinCounter();UI.showMainMenu();ApexPresence.start();ApexPrivateAssets.loadPublishedStickers().then(()=>{if((Save.decals||[]).some(d=>String(d.id||'').startsWith('custom_'))||(Save.customParts||[]).length)createPlayerEntity();}).catch(()=>{});},
- async logout(){if(window.ApexTestMode?.active){window.ApexTestMode.stop();return;}ApexPresence.stop();if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
+ enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip-balance').textContent=Number(this.account.coins||0).toLocaleString('ru-RU')+' 🪙';document.getElementById('account-chip').style.display='flex';const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(this.account.role)?'inline-flex':'none';updateCoinCounter();UI.showMainMenu();ApexPresence.start();ApexCoinSync.start();ApexPrivateAssets.loadPublishedStickers().then(()=>{if((Save.decals||[]).some(d=>String(d.id||'').startsWith('custom_'))||(Save.customParts||[]).length)createPlayerEntity();}).catch(()=>{});},
+ async logout(){if(window.ApexTestMode?.active){window.ApexTestMode.stop();return;}ApexPresence.stop();ApexCoinSync.stop();if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
  isLoggedIn(){return !!this.account;}
 };
+const ApexCoinSync=(()=>{
+ let channel=null;
+ function stop(){if(channel){apexSupabase.removeChannel(channel);channel=null;}}
+ function start(){
+  stop();
+  const id=Auth.account?.id;
+  if(!id||window.ApexTestMode?.active)return;
+  channel=apexSupabase.channel('apex-coins:'+id)
+   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'profiles',filter:'id=eq.'+id},payload=>{
+    const next=Number(payload.new?.coins);
+    if(!Number.isSafeInteger(next)||next<0)return;
+    if(window.ApexSessionData)window.ApexSessionData.coins=next;
+    if(Auth.account)Auth.account.coins=next;
+    updateCoinCounter();
+    const balance=document.getElementById('account-chip-balance');
+    if(balance)balance.textContent=next.toLocaleString('ru-RU')+' 🪙';
+   }).subscribe();
+ }
+ return {start,stop};
+})();
 window.ApexTestMode={
  active:false,originalAccount:null,originalSession:null,originalSave:null,
  start(){
-  ApexPresence.stop();
+  ApexPresence.stop();ApexCoinSync.stop();
   const session=window.ApexSessionData;
   if(!session||session.verified!==true||!['admin','owner'].includes(session.role)){toast('Тестовый режим доступен только администратору.');return;}
   if(this.active)return;
@@ -2911,7 +2931,7 @@ window.ApexTestMode={
   window.ApexSessionData={verified:false,role:'player',username:'Test_Racer',userId:testId,coins:0,inventory:['engine_v2','spoiler_none','drive_rwd','bumper_front_stock','bumper_rear_stock','tire_street','rim_5spoke','tint_none','exhaust_dual'],testAccount:true,creative:false,gameMode:'player'};
   Save={...DEFAULT_SAVE,bestTimes:{}};Save.coins=0;Save.raceNumber='0';
   const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display='none';
-  document.getElementById('account-chip-name').textContent='👤 Test_Racer · ТЕСТ';
+  document.getElementById('account-chip-name').textContent='👤 Test_Racer · ТЕСТ';document.getElementById('account-chip-balance').textContent='0 🪙';
   let banner=document.getElementById('apex-test-banner');
   if(!banner){
    banner=document.createElement('div');banner.id='apex-test-banner';
@@ -2931,8 +2951,8 @@ window.ApexTestMode={
   this.originalAccount=null;this.originalSession=null;this.originalSave=null;
   const banner=document.getElementById('apex-test-banner');if(banner){banner.classList.add('hidden');banner.style.removeProperty('display');}
   const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(Auth.account?.role)?'inline-flex':'none';
-  document.getElementById('account-chip-name').textContent='👤 '+(Auth.account?.username||'Игрок');
-  createPlayerEntity();updateCoinCounter();UI.showMainMenu();ApexPresence.start();
+  document.getElementById('account-chip-name').textContent='👤 '+(Auth.account?.username||'Игрок');document.getElementById('account-chip-balance').textContent=Number(Auth.account?.coins||0).toLocaleString('ru-RU')+' 🪙';
+  createPlayerEntity();updateCoinCounter();UI.showMainMenu();ApexPresence.start();ApexCoinSync.start();
   toast('Тестовый режим завершён. Возвращён основной аккаунт.');
  }
 };
