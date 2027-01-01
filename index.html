@@ -1252,6 +1252,15 @@ function buildTrack(trackDef) {
   const pts = trackDef.points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
   const segs = 260, width = trackDef.roadWidth;
+  // Build the shared sampled track path before any geometry or AI code uses it.
+  const samples = [];
+  for (let i = 0; i < segs; i++) {
+    const t = i / segs;
+    const p = curve.getPointAt(t);
+    const tan = curve.getTangentAt(t).normalize();
+    const right = new THREE.Vector3(tan.z, 0, -tan.x).normalize();
+    samples.push({ t, p, tan, right });
+  }
   // Track runtime collections must exist before any track-specific objects are added.
   const colliders = [], checkpoints = [], jumpPads = [], jumpRamps = [], structures = [];
   // Compatibility alias: prevents legacy/typo references from crashing the stunt-track builder.
@@ -3165,7 +3174,7 @@ setTimeout(()=>ApexLiveOperations.start(),1500);
 lastTime = performance.now();
 animate(lastTime);
 </script>
-<script src="./track-editor.js?v=20270101.23"></script>
-<script src="./apex-features.js?v=20270101.23"></script>
+<script src="./track-editor.js?v=20270101.24"></script>
+<script src="./apex-features.js?v=20270101.24"></script>
 </body>
 </html>
