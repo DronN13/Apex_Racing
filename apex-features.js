@@ -95,7 +95,7 @@
     el.querySelectorAll('.af-emoji').forEach(b=>b.onclick=()=>{if(typeof toast==='function')toast('Эмоция: '+b.textContent);});
   };
   const admin=()=>{
-    if(!window.ApexSessionData||window.ApexSessionData.role!=='admin'||window.ApexSessionData.verified!==true)return;
+    if(!window.ApexSessionData||!['admin','owner'].includes(window.ApexSessionData.role)||window.ApexSessionData.verified!==true)return;
     panel('af-admin','АДМИН-ПАНЕЛЬ','<p>Роль администратора подтверждена сервером.</p><div class="af-grid"><div class="af-item">Игроки и профили</div><div class="af-item">Баны и модерация</div><div class="af-item">Управление серверами</div><div class="af-item">Публикация деталей и наклеек</div></div>');
   };
   window.ApexFeatures={openShop:shop,openEmotes,openAdmin:admin};
