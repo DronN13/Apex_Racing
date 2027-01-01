@@ -131,7 +131,12 @@
   #main-menu .menu-nav > .btn:first-child { position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:96; min-width:210px; }
   #main-menu .menu-nav > .btn:first-child:hover { transform:translateX(-50%) translateY(-1px); }
   #coin-counter { top:12px !important; right:14px !important; z-index:97 !important; }
-  #account-chip { display:none !important; top:auto !important; right:auto !important; left:16px !important; bottom:30px !important; z-index:97 !important; max-width:calc(100vw - 32px); }\n  /* Аккаунт показывается только на чистом главном экране, не в гонке, меню настроек, магазине и других окнах. */\n  body:has(#main-menu.active):not(:has(.overlay.active:not(#main-menu))):not(:has(#apex-shop-modal:not(.hidden))):not(:has(#main-menu.showroom-mode)) #account-chip { display:flex !important; }
+  #account-chip { display:none !important; top:auto !important; right:auto !important; left:16px !important; bottom:30px !important; z-index:97 !important; max-width:calc(100vw - 32px); }
+  /* Показываем аккаунт только на главном экране; любое другое окно или режим шоурума его скрывает. */
+  body:has(#main-menu.active) #account-chip { display:flex !important; }
+  body:has(.overlay.active:not(#main-menu)) #account-chip { display:none !important; }
+  body:has(#apex-shop-modal:not(.hidden)) #account-chip { display:none !important; }
+  body:has(#main-menu.showroom-mode) #account-chip { display:none !important; }
   #account-chip-balance { display:none !important; }
   #admin-menu-button { position:fixed !important; top:12px !important; right:190px !important; z-index:98 !important; white-space:nowrap; }
   @media(max-width:600px){ #main-menu .menu-nav > .btn:first-child{top:10px;min-width:170px;padding:10px 12px;font-size:12px;} #admin-menu-button{right:150px !important;padding:9px 10px;font-size:11px;} #main-menu > div:first-child{top:66px;left:18px;} #main-menu > div:first-child h1{font-size:34px !important;} #account-chip{left:10px !important;bottom:22px !important;} }
@@ -3247,7 +3252,7 @@ setTimeout(()=>ApexLiveOperations.start(),1500);
 lastTime = performance.now();
 animate(lastTime);
 </script>
-<script src="./track-editor.js?v=20270101.27"></script>
-<script src="./apex-features.js?v=20270101.27"></script>
+<script src="./track-editor.js?v=20270101.28"></script>
+<script src="./apex-features.js?v=20270101.28"></script>
 </body>
 </html>
