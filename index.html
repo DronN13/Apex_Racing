@@ -365,31 +365,8 @@
             <input id="g-map-color" type="color" value="#22c55e" oninput="Garage.setProp('mapMarkerColor',this.value)" style="height:42px;padding:4px" />
           </div>
           <label class="field-label">Наклейки / Ливрея</label>
-          <select id="g-decal" onchange="Garage.setProp('decal', this.value)">
-            <option value="none">Без наклеек</option>
-            <option value="stripes">Гоночные полосы</option>
-            <option value="apex">APEX Motorsport</option>
-            <option value="turbo">TURBO Drift</option>
-            <option value="rally">RALLY TEAM</option>
-            <option value="lightning">Молния</option>
-            <option value="flames">Пламя</option>
-            <option value="carbon">Карбон</option>
-            <option value="number">Race Number — требуется покупка</option>
-            <option value="warning">WARNING</option>
-            <option value="checkered">Клетчатый флаг</option>
-            <option value="neon">Night Runner</option>
-            <option value="shark">Shark Attack</option>
-            <option value="skull">Skull Racing</option>
-            <option value="cyber">Cyber Circuit</option>
-            <option value="retro">Retro Racing</option>
-            <option value="stealth">Stealth Carbon</option>
-            <option value="sakura">Sakura Drift</option>
-            <option value="arctic">Arctic Storm</option>
-            <option value="inferno">Inferno Flames</option>
-            <option value="military">Urban Camo</option>
-            <option value="royal">Royal Gold</option>
-            <option value="sponsor">Pro Sponsor Pack</option>
-          </select>
+          <button class="btn btn-primary" style="width:100%" onclick="Garage.openCustomization()">🎨 РЕЖИМ КАСТОМИЗАЦИИ КУЗОВА</button>
+          <div id="g-decals-summary" style="font-size:11px;color:#94a3b8;margin-top:6px">Наклеек: 0</div>
         </div>
       </div>
       <label class="field-label">Цвет кузова</label>
@@ -435,6 +412,9 @@
             <option value="quad">Четверной</option>
             <option value="center">Центральный</option>
           </select>
+          <label class="field-label">Смещение труб выхлопа</label>
+          <input id="g-exhaust-offset" type="range" min="-0.45" max="0.45" step="0.01" onchange="Garage.setProp('exhaustOffset', parseFloat(this.value))" />
+          <div id="g-exhaust-offset-lock" style="font-size:10px;color:#94a3b8">Требуется покупка регулировки выхлопа.</div>
         </div>
         <div>
           <label class="field-label">Тонировка стёкол</label>
@@ -658,6 +638,7 @@ const CARS = [
   { id: 'street_86', name: 'Street 86', desc: 'Лёгкое заднеприводное купе для дрифта.', length: 4.24, width: 1.82, height: 1.28, wheelBase: 2.57, baseMass: 1190, baseGrip: 1.02, cabinStart: -0.72, cabinEnd: 0.90, roofH: 0.58, hoodH: 0.60, defaultColor: '#f8fafc', defaultEngine: 'V6', defaultDrive: 'RWD' },
   { id: 'muscle_r', name: 'Muscle R', desc: 'Мощный американский маслкар.', length: 4.92, width: 2.00, height: 1.38, wheelBase: 2.91, baseMass: 1660, baseGrip: 1.08, cabinStart: -0.88, cabinEnd: 0.96, roofH: 0.62, hoodH: 0.72, defaultColor: '#2563eb', defaultEngine: 'V8', defaultDrive: 'RWD' },
   { id: 'rally_x', name: 'Rally X', desc: 'Раллийный хэтчбек с высоким кузовом.', length: 4.18, width: 1.88, height: 1.48, wheelBase: 2.55, baseMass: 1280, baseGrip: 1.20, cabinStart: -0.68, cabinEnd: 0.88, roofH: 0.68, hoodH: 0.58, defaultColor: '#22c55e', defaultEngine: 'V6', defaultDrive: 'AWD' },
+  { id: 'apex_sprint', name: 'Apex Sprint RS', desc: 'Лёгкое спортивное купе с точным рулевым управлением. Цена: 6 000 монет.', length: 4.38, width: 1.90, height: 1.22, wheelBase: 2.62, baseMass: 1210, baseGrip: 1.22, cabinStart: -0.78, cabinEnd: 0.88, roofH: 0.52, hoodH: 0.59, defaultColor: '#06b6d4', defaultEngine: 'V6', defaultDrive: 'RWD' },
   { id: 'euro_gt', name: 'Euro GT', desc: 'Гран-туризмо для быстрых трасс.', length: 4.82, width: 1.98, height: 1.30, wheelBase: 2.88, baseMass: 1510, baseGrip: 1.24, cabinStart: -0.92, cabinEnd: 0.86, roofH: 0.55, hoodH: 0.66, defaultColor: '#7c3aed', defaultEngine: 'V10', defaultDrive: 'AWD' },
   { id: 'track_monster', name: 'Track Monster', desc: 'Широкий трековый автомобиль с большим прижимом.', length: 4.70, width: 2.12, height: 1.12, wheelBase: 2.80, baseMass: 1160, baseGrip: 1.42, cabinStart: -0.86, cabinEnd: 0.80, roofH: 0.46, hoodH: 0.52, defaultColor: '#f97316', defaultEngine: 'V12', defaultDrive: 'AWD' },
   { id: 'apex_omega', name: 'APEX OMEGA Founder Edition', desc: 'Суперлимитированный гиперкар из набора Founder Omega.', length: 4.82, width: 2.16, height: 1.08, wheelBase: 2.86, baseMass: 1090, baseGrip: 1.48, cabinStart: -0.91, cabinEnd: 0.78, roofH: 0.43, hoodH: 0.49, defaultColor: '#facc15', defaultEngine: 'V12', defaultDrive: 'AWD' }
@@ -690,8 +671,8 @@ const DEFAULT_SAVE = {
   carId: 'apex_gt', trackId: 'nurburgring', engine: 'V2', spoiler: 'none',
   customWidth: 1.00, customLength: 1.00, customRoof: 1.00, customHeight: 1.00,
   bodyColor: '#e11d48', rimColor: '#e2e8f0', rimStyle: '5spoke', tireType: 'street',
-  frontBumper: 'stock', rearBumper: 'stock', exhaust: 'dual', tint: 'medium',
-  drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', mapMarkerColor: '#ef4444', decal: 'stripes',
+  frontBumper: 'stock', rearBumper: 'stock', exhaust: 'dual', exhaustOffset: 0, tint: 'light',
+  drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', mapMarkerColor: '#ef4444', decal: 'none', decals: [],
   quality: 'high', weather: 'clear', volume: 0.7, showHud: true, coins: 0, bestTimes: {}
 };
 let Save = loadSave();
@@ -710,8 +691,10 @@ function persistSave() {
 function hasFounderBundle() {
   return !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('founder_omega_bundle'));
 }
+function hasCarSprint() { return !!(window.ApexSessionData?.verified===true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('car_apex_sprint')); }
 function getCarDef(id = Save.carId) {
   if (id === 'apex_omega' && !hasFounderBundle()) return CARS[0];
+  if (id === 'apex_sprint' && !hasCarSprint()) return CARS[0];
   return CARS.find(c => c.id === id) || CARS[0];
 }
 function updateCoinCounter() {
@@ -1079,7 +1062,8 @@ function buildCarMesh(carDef, cfg) {
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 0.08), brakeMat);
     tl.position.set(s * (W * 0.32), 0.16, -L * 0.472); bodyGroup.add(tl);
   }
-  const exCount = cfg.exhaust === 'quad' ? [-0.62,-0.44,0.44,0.62] : cfg.exhaust === 'center' ? [-0.12,0.12] : [-0.52,0.52];
+  const exOffset = Number(cfg.exhaustOffset || 0);
+  const exCount = (cfg.exhaust === 'quad' ? [-0.62,-0.44,0.44,0.62] : cfg.exhaust === 'center' ? [-0.12,0.12] : [-0.52,0.52]).map(x=>x+exOffset);
   const exhaustFlames = [];
   exCount.forEach(x => {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.28, 12), chromeMat);
