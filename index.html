@@ -2172,7 +2172,7 @@ const Garage = {
     }).join('')||'<span style="color:#94a3b8">Нет купленных спойлеров.</span>';
     document.getElementById('g-body-colors').innerHTML = BODY_COLORS.map(c => `<div class="swatch ${Save.bodyColor===c?'active':''}" style="background:${c}" onclick="Garage.setProp('bodyColor','${c}'); Garage.renderControls();"></div>`).join('');
     document.getElementById('g-rim-colors').innerHTML = RIM_COLORS.map(c => `<div class="swatch ${Save.rimColor===c?'active':''}" style="background:${c}" onclick="Garage.setProp('rimColor','${c}'); Garage.renderControls();"></div>`).join('');
-    ['FWD','RWD','AWD'].forEach(d => {const el=document.getElementById('drv-'+d),item='drive_'+d.toLowerCase();el.style.display=owned.has(item)?'none':'none';el.style.display=owned.has(item)?'':'none';el.classList.toggle('btn-active', Save.drivetrain === d);});
+    ['FWD','RWD','AWD'].forEach(d => {const el=document.getElementById('drv-'+d),item='drive_'+d.toLowerCase();el.style.display=owned.has(item)?'':'none';el.classList.toggle('btn-active', Save.drivetrain === d);});
   },
   updateStats() {
     const s = getCarStats();
