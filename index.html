@@ -1284,6 +1284,21 @@ function buildTrack(trackDef) {
   gGeo.computeVertexNormals();
   let groundTexture;
   if(trackDef.id==='test_park'){
+    const tileCanvas=document.createElement('canvas');tileCanvas.width=tileCanvas.height=512;
+    const tx=tileCanvas.getContext('2d');tx.fillStyle='#f4f5f7';tx.fillRect(0,0,512,512);
+    const tile=64;
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+      tx.fillStyle=(x+y)%2===0?'#f7f8fa':'#e9edf1';tx.fillRect(x*tile,y*tile,tile,tile);
+      tx.strokeStyle='#aab3bd';tx.lineWidth=2;tx.strokeRect(x*tile+1,y*tile+1,tile-2,tile-2);
+    }
+    groundTexture=new THREE.CanvasTexture(tileCanvas);
+    groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;
+    groundTexture.repeat.set(14,14);groundTexture.anisotropy=8;
+  }else groundTexture=createGrassTexture(trackDef.groundColor);
+  const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.96 }));
+  ground.receiveShadow = true; worldGroup.add(ground);
+
+  if(trackDef.id==='test_park'){
     // Flat stunt arena: broad tiled floor, three clean launch ramps and one proper vertical loop.
     const rampMat=new THREE.MeshStandardMaterial({color:0xf97316,metalness:.12,roughness:.72});
     const rampTopMat=new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:.78});
