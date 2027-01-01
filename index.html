@@ -2664,6 +2664,7 @@ window.ApexTestMode={
   const session=window.ApexSessionData;
   if(!session||session.verified!==true||!['admin','owner'].includes(session.role)){toast('Тестовый режим доступен только администратору.');return;}
   if(this.active)return;
+  if(Multiplayer.room){toast('Сначала выйди из мультиплеерной комнаты.');return;}
   this.originalAccount=Auth.account;this.originalSession={...session};this.originalSave=JSON.parse(JSON.stringify(Save));
   this.active=true;
   const testId='local-test-'+Date.now();
