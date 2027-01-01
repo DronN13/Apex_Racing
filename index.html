@@ -652,7 +652,12 @@
 
 <script>
 const CARS = [
-  { id: 'apex_gt', name: 'Apex GT Coupe', desc: 'Сбалансированное спортивное купе с отличной управляемостью.', length: 4.5, width: 1.92, height: 1.26, wheelBase: 2.68, baseMass: 1320, baseGrip: 1.15, cabinStart: -0.75, cabinEnd: 0.95, roofH: 0.56, hoodH: 0.62, defaultColor: '#e11d48', defaultEngine: 'V8', defaultDrive: 'RWD' },
+  { id: 'apex_gt', name: 'Apex GT Coupe', desc: 'Стартовое спортивное купе.', length: 4.5, width: 1.92, height: 1.26, wheelBase: 2.68, baseMass: 1320, baseGrip: 1.15, cabinStart: -0.75, cabinEnd: 0.95, roofH: 0.56, hoodH: 0.62, defaultColor: '#e11d48', defaultEngine: 'V8', defaultDrive: 'RWD', bodyStyle:'coupe' },
+  { id:'apex_raptor_suv',name:'Apex Raptor X',desc:'Премиальный спортивный SUV: высокий силуэт, широкие арки и полный привод.',length:4.82,width:2.08,height:1.82,wheelBase:2.92,baseMass:2180,baseGrip:1.18,cabinStart:-1.08,cabinEnd:1.0,roofH:1.05,hoodH:.78,defaultColor:'#334155',defaultEngine:'V8',defaultDrive:'AWD',bodyStyle:'suv' },
+  { id:'apex_trailhawk',name:'Apex Trailhawk 4x4',desc:'Крупный внедорожник с высокой посадкой, защитой днища и запасным колесом.',length:4.96,width:2.12,height:1.94,wheelBase:2.98,baseMass:2360,baseGrip:1.12,cabinStart:-1.12,cabinEnd:1.0,roofH:1.14,hoodH:.82,defaultColor:'#64734b',defaultEngine:'V8',defaultDrive:'AWD',bodyStyle:'jeep' },
+  { id:'apex_cyclone',name:'Apex Cyclone S',desc:'Низкий среднемоторный суперкар с широкой кормой и спортивной аэродинамикой.',length:4.62,width:2.04,height:1.12,wheelBase:2.76,baseMass:1290,baseGrip:1.34,cabinStart:-.82,cabinEnd:.78,roofH:.46,hoodH:.5,defaultColor:'#0ea5e9',defaultEngine:'V10',defaultDrive:'AWD',bodyStyle:'supercar' },
+  { id:'apex_rallycross',name:'Apex Rallycross R',desc:'Раллийный кроссовер с расширенными арками и высоким клиренсом.',length:4.42,width:1.98,height:1.62,wheelBase:2.72,baseMass:1640,baseGrip:1.25,cabinStart:-.92,cabinEnd:.92,roofH:.86,hoodH:.7,defaultColor:'#eab308',defaultEngine:'V6',defaultDrive:'AWD',bodyStyle:'crossover' },
+  { id: 'valkyrie_rs', name: 'Valkyrie RS', desc: 'Агрессивный суперкар с широким кузовом и низкой посадкой.', length: 4.65, width: 2.02, height: 1.16, wheelBase: 2.74, baseMass: 1240, baseGrip: 1.28, cabinStart: -0.85, cabinEnd: 0.85, roofH: 0.48, hoodH: 0.54, defaultColor: '#0ea5e9', defaultEngine: 'V10', defaultDrive: 'AWD', bodyStyle:'supercar' },
   { id: 'valkyrie_rs', name: 'Valkyrie RS', desc: 'Агрессивный суперкар с широким кузовом и низкой посадкой.', length: 4.65, width: 2.02, height: 1.16, wheelBase: 2.74, baseMass: 1240, baseGrip: 1.28, cabinStart: -0.85, cabinEnd: 0.85, roofH: 0.48, hoodH: 0.54, defaultColor: '#0ea5e9', defaultEngine: 'V10', defaultDrive: 'AWD' },
   { id: 'titan_proto', name: 'Titan V12 Proto', desc: 'Трековый гиперкар с экстремальной аэродинамикой.', length: 4.78, width: 2.06, height: 1.10, wheelBase: 2.82, baseMass: 1180, baseGrip: 1.38, cabinStart: -0.9, cabinEnd: 0.75, roofH: 0.44, hoodH: 0.50, defaultColor: '#f59e0b', defaultEngine: 'V12', defaultDrive: 'AWD' },
   { id: 'street_86', name: 'Street 86', desc: 'Лёгкое заднеприводное купе для дрифта.', length: 4.24, width: 1.82, height: 1.28, wheelBase: 2.57, baseMass: 1190, baseGrip: 1.02, cabinStart: -0.72, cabinEnd: 0.90, roofH: 0.58, hoodH: 0.60, defaultColor: '#f8fafc', defaultEngine: 'V6', defaultDrive: 'RWD' },
@@ -717,10 +722,14 @@ function hasFounderBundle() {
   return !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('founder_omega_bundle'));
 }
 function hasCarSprint() { return !!(window.ApexSessionData?.verified===true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('car_apex_sprint')); }
+function ownsCar(id){
+  if(id==='apex_gt')return true;
+  if(id==='apex_omega')return hasFounderBundle();
+  return !!(window.ApexSessionData?.verified===true&&Array.isArray(window.ApexSessionData.inventory)&&window.ApexSessionData.inventory.includes('car_'+id));
+}
 function getCarDef(id = Save.carId) {
-  if (id === 'apex_omega' && !hasFounderBundle()) return CARS[0];
-  if (id === 'apex_sprint' && !hasCarSprint()) return CARS[0];
-  return CARS.find(c => c.id === id) || CARS[0];
+  const found=CARS.find(c=>c.id===id)||CARS[0];
+  return ownsCar(found.id)?found:CARS[0];
 }
 function updateCoinCounter() {
   const el=document.getElementById('coin-balance'); if(!el)return;
@@ -736,12 +745,14 @@ function getTrackDef(id = Save.trackId) { return TRACKS.find(t => t.id === id) |
 function getCarStats() {
   const c = getCarDef();
   const e = ENGINES[Save.engine] || ENGINES.V8;
+  const turboOwned=window.ApexSessionData?.inventory?.includes('turbo_stage1');
+  const turboFactor=turboOwned?1.22:1;
   const s = SPOILERS[Save.spoiler] || SPOILERS.none;
   const tireBonus = Save.tireType === 'slick' ? 0.16 : Save.tireType === 'sport' ? 0.08 : 0;
   const mass = c.baseMass + e.mass;
-  const topSpeed = Math.round(e.maxSpeed * (1 - s.drag * 0.45));
+  const topSpeed = Math.round(e.maxSpeed * turboFactor * (1 - s.drag * 0.45));
   const grip = c.baseGrip + s.downforce * 0.35 + tireBonus;
-  const accel = e.accel * (1450 / mass) * (Save.drivetrain === 'AWD' ? 1.08 : 1.0);
+  const accel = e.accel * turboFactor * (1450 / mass) * (Save.drivetrain === 'AWD' ? 1.08 : 1.0);
   return { hp: e.hp, torque: e.torque, mass, topSpeed, grip, accel, downforce: Math.round(s.downforce * 100) };
 }
 function toast(msg) {
@@ -1045,8 +1056,37 @@ function buildCarMesh(carDef, cfg) {
   const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 1.5 });
   const W = carDef.width, L = carDef.length;
   bodyGroup.position.y = 0.56 + (cfg.suspHeight || 0);
-  const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(W, 0.48, L * 0.94), paintMat);
-  lowerBody.position.y = 0.05; lowerBody.castShadow = true; lowerBody.receiveShadow = true; bodyGroup.add(lowerBody);
+  const bodyStyle=carDef.bodyStyle||'coupe';
+  const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(W, bodyStyle==='suv'||bodyStyle==='jeep'||bodyStyle==='crossover'?0.72:0.48, L * 0.94), paintMat);
+  lowerBody.position.y = bodyStyle==='suv'||bodyStyle==='jeep'||bodyStyle==='crossover'?0.16:0.05; lowerBody.castShadow = true; lowerBody.receiveShadow = true; bodyGroup.add(lowerBody);
+  if(['suv','jeep','crossover'].includes(bodyStyle)){
+    const fenderMat=new THREE.MeshStandardMaterial({color:0x111827,roughness:.72,metalness:.18});
+    const archRadius=bodyStyle==='jeep'?.53:.47;
+    const axleZ=carDef.wheelBase*.5;
+    for(const side of [-1,1])for(const z of [axleZ,-axleZ]){
+      const arch=new THREE.Mesh(new THREE.TorusGeometry(archRadius,.075,8,32,Math.PI),fenderMat);
+      arch.rotation.z=Math.PI;arch.rotation.y=side*Math.PI/2;
+      arch.position.set(side*(W*.49),.35,z);bodyGroup.add(arch);
+      const flare=new THREE.Mesh(new THREE.BoxGeometry(.12,.17,.95),fenderMat);
+      flare.position.set(side*(W*.51),.36,z);bodyGroup.add(flare);
+    }
+    const sill=new THREE.Mesh(new THREE.BoxGeometry(W*1.02,.16,L*.55),fenderMat);sill.position.y=-.08;bodyGroup.add(sill);
+    if(bodyStyle==='jeep'){
+      const spare=new THREE.Group();spare.position.set(0,.55,-L*.49);
+      const spareTire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.22,24),tireMat);spareTire.rotation.z=Math.PI/2;spare.add(spareTire);
+      const spareRim=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.24,12),rimMat);spareRim.rotation.z=Math.PI/2;spare.add(spareRim);bodyGroup.add(spare);
+    }
+    for(const side of [-1,1]){
+      const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,L*.48),trimMat);rail.position.set(side*W*.34,.3+carDef.roofH,.0);bodyGroup.add(rail);
+      const step=new THREE.Mesh(new THREE.BoxGeometry(.18,.1,L*.52),chromeMat);step.position.set(side*W*.53,-.1,0);bodyGroup.add(step);
+    }
+  }
+  if(bodyStyle==='supercar'){
+    for(const side of [-1,1]){
+      const intake=new THREE.Mesh(new THREE.BoxGeometry(.18,.28,.72),trimMat);intake.position.set(side*W*.49,.12,-.12);intake.rotation.x=-.12;bodyGroup.add(intake);
+    }
+    const diffuser=new THREE.Mesh(new THREE.BoxGeometry(W*.82,.12,.28),trimMat);diffuser.position.set(0,-.25,-L*.46);bodyGroup.add(diffuser);
+  }
   const hood = new THREE.Mesh(new THREE.BoxGeometry(W * 0.94, 0.22, L * 0.34), paintMat);
   hood.position.set(0, 0.26, L * 0.26); hood.rotation.x = 0.1; hood.castShadow = true; bodyGroup.add(hood);
   const grille = new THREE.Mesh(new THREE.BoxGeometry(W * 0.56, 0.22, 0.08), trimMat);
@@ -1212,7 +1252,7 @@ function buildCarMesh(carDef, cfg) {
   const steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.024, 8, 20), trimMat);
   wheelPivot.add(steerWheel); bodyGroup.add(wheelPivot);
   const wheels = [];
-  const wheelRadius = 0.36;
+  const wheelRadius = ['suv','jeep','crossover'].includes(bodyStyle)?0.44:0.36;
   const wPositions = [
     { x: -W * 0.49, z:  carDef.wheelBase * 0.5, front: true },
     { x:  W * 0.49, z:  carDef.wheelBase * 0.5, front: true },
@@ -2759,7 +2799,7 @@ const UI = {
   openPreRace() {
     document.getElementById('pr-track').innerHTML = TRACKS.map(t => `<option value="${t.id}" ${Save.trackId===t.id?'selected':''}>${t.name} (${t.country})</option>`).join('');
     if (Save.carId === 'apex_omega' && !hasFounderBundle()) Save.carId = 'apex_gt';
-    document.getElementById('pr-car').innerHTML = CARS.filter(c => (c.id !== 'apex_omega' || hasFounderBundle()) && (c.id !== 'apex_sprint' || hasCarSprint())).map(c => `<option value="${c.id}" ${Save.carId===c.id?'selected':''}>${c.name}</option>`).join('');
+    document.getElementById('pr-car').innerHTML = CARS.filter(c=>ownsCar(c.id)).map(c => `<option value="${c.id}" ${Save.carId===c.id?'selected':''}>${c.name}</option>`).join('');
     document.getElementById('pr-weather').value = Save.weather || 'clear';
     document.getElementById('pr-spec').textContent = `${Save.engine} • ${Save.drivetrain} • ${getCarStats().hp} л.с.`;
     this.showOverlay('prerace-modal');
@@ -2772,9 +2812,10 @@ const UI = {
     this.showOverlay('tracks-modal');
   },
   openCars() {
-    document.getElementById('cars-list').innerHTML = CARS.filter(c => c.id !== 'apex_sprint' || hasCarSprint()).map(c => {
-      const locked = c.id === 'apex_omega' && !hasFounderBundle();
-      return `<div class="glass" style="padding:16px; border-color:${Save.carId===c.id?'#ef4444':'rgba(255,255,255,0.12)'};"><div class="font-racing" style="font-size:16px; font-weight:800;">${c.name}</div><p style="font-size:12px; color:var(--muted); margin:6px 0 12px;">${c.desc}</p><div style="font-size:12px; line-height:1.8; margin-bottom:12px;">Базовая масса: <b>${c.baseMass} кг</b><br>Сцепление: <b>${c.baseGrip.toFixed(2)}</b><br>Двигатель: <b>${c.defaultEngine} (${c.defaultDrive})</b></div><button class="btn ${Save.carId===c.id?'btn-primary':''}" style="width:100%;" ${locked?'disabled':''} onclick="Save.carId='${c.id}'; persistSave(); UI.openCars(); toast('Автомобиль выбран');">${locked?'В наборе Founder Omega':(Save.carId===c.id ? 'Выбрано' : 'Выбрать')}</button></div>`;
+    const prices={apex_gt:0,valkyrie_rs:18000,titan_proto:52000,street_86:9500,muscle_r:14500,rally_x:17000,apex_sprint:6000,euro_gt:26000,track_monster:48000,apex_raptor_suv:34000,apex_trailhawk:29500,apex_cyclone:42000,apex_rallycross:22500,apex_omega:0};
+    document.getElementById('cars-list').innerHTML = CARS.map(c => {
+      const owned=ownsCar(c.id),price=prices[c.id]??999999,founder=c.id==='apex_omega';
+      return `<div class="glass" style="padding:16px; border-color:${Save.carId===c.id?'#ef4444':'rgba(255,255,255,0.12)'};"><div class="font-racing" style="font-size:16px;font-weight:800;">${c.name}</div><p style="font-size:12px;color:var(--muted);margin:6px 0 12px;">${c.desc}</p><div style="font-size:12px;line-height:1.8;margin-bottom:12px;">Класс кузова: <b>${c.bodyStyle||'coupe'}</b><br>Масса: <b>${c.baseMass} кг</b><br>Сцепление: <b>${c.baseGrip.toFixed(2)}</b><br>Двигатель: <b>${c.defaultEngine} (${c.defaultDrive})</b><br>Цена: <b style="color:#facc15">${founder?'Founder Edition':price===0?'Бесплатно':price.toLocaleString('ru-RU')+' 🪙'}</b></div><button class="btn ${Save.carId===c.id?'btn-primary':''}" style="width:100%;" ${!owned?'disabled':''} onclick="Save.carId='${c.id}';persistSave();UI.openCars();toast('Автомобиль выбран');">${founder&&!owned?'Только Founder Omega':(!owned?'КУПИТЬ В МАГАЗИНЕ':(Save.carId===c.id?'Выбрано':'Выбрать'))}</button></div>`;
     }).join('');
     this.showOverlay('cars-modal');
   },
