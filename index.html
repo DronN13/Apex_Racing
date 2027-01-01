@@ -502,6 +502,12 @@
       <div id="s-username-status" class="account-error" aria-live="polite"></div>
       <button id="s-username-save" class="btn btn-primary" style="width:100%;" onclick="Settings.changeUsername()">ИЗМЕНИТЬ НИКНЕЙМ</button>
       <div style="font-size:11px;color:var(--muted);margin-top:7px;">Можно использовать 3–20 латинских букв, цифр и _. Никнейм должен быть свободен.</div>
+      <div style="height:1px;background:rgba(255,255,255,.12);margin:14px 0;"></div>
+      <label class="field-label" for="s-account-car-number">Номер машины</label>
+      <input id="s-account-car-number" type="number" min="0" max="999" step="1" inputmode="numeric" />
+      <div id="s-car-number-status" class="account-error" aria-live="polite"></div>
+      <button id="s-car-number-save" class="btn btn-primary" style="width:100%;" onclick="Settings.changeCarNumber()">ИЗМЕНИТЬ НОМЕР</button>
+      <div style="font-size:11px;color:var(--muted);margin-top:7px;">Целое число от 0 до 999. Номер 13 зарезервирован. Каждый номер может принадлежать только одному игроку.</div>
     </div>
     <label class="field-label">Качество графики</label>
     <select id="s-quality" onchange="Settings.setQuality(this.value)">
@@ -2264,6 +2270,31 @@ applyGraphicsQuality(); toast('Качество графики обновлен�
   setVolume(v) { Save.volume = v; persistSave(); Sound.setVolume(v); document.getElementById('s-vol-val').textContent = Math.round(v*100)+'%'; },
   setWeather(w) { Save.weather = w; persistSave(); },
   setShowHud(b) { Save.showHud = b; persistSave(); },
+  async changeCarNumber() {
+    if(!Auth.isLoggedIn())return;
+    const input=document.getElementById('s-account-car-number'),status=document.getElementById('s-car-number-status'),button=document.getElementById('s-car-number-save');
+    const raw=input.value.trim(),carNumber=Number(raw);
+    if(raw===''||!Number.isInteger(carNumber)||carNumber<0||carNumber>999){status.textContent='Введи целый номер от 0 до 999.';return;}
+    if(carNumber===13){status.textContent='Номер 13 зарезервирован.';return;}
+    if(carNumber===Number(Auth.account.car_number??Save.raceNumber??0)){status.textContent='Это уже твой текущий номер.';return;}
+    const {data}=await apexSupabase.auth.getSession();
+    if(!data.session){status.textContent='Сессия истекла. Войди снова.';return;}
+    button.disabled=true;button.textContent='ПРОВЕРКА...';status.textContent='';
+    try{
+      const response=await fetch(SUPABASE_URL+'/functions/v1/apex-account',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+data.session.access_token},
+        body:JSON.stringify({action:'change_car_number',car_number:carNumber})
+      });
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'Не удалось изменить номер машины.');
+      Auth.account.car_number=result.user.car_number;
+      Save.raceNumber=String(result.user.car_number);persistSave();
+      input.value=String(result.user.car_number);
+      status.textContent='Номер машины успешно изменён.';
+    }catch(e){status.textContent=e.message||'Ошибка соединения с сервером.';}
+    finally{button.disabled=false;button.textContent='ИЗМЕНИТЬ НОМЕР';}
+  },
   async changeUsername() {
     if(!Auth.isLoggedIn())return;
     const input=document.getElementById('s-account-username'),status=document.getElementById('s-username-status'),button=document.getElementById('s-username-save');
@@ -2350,6 +2381,8 @@ const UI = {
     document.getElementById('s-hud').checked = !!Save.showHud;
     document.getElementById('s-account-username').value=Auth.account?.username||'';
     document.getElementById('s-username-status').textContent='';
+    document.getElementById('s-account-car-number').value=String(Auth.account?.car_number??Save.raceNumber??'0');
+    document.getElementById('s-car-number-status').textContent='';
     this.showOverlay('settings-modal');
   },
   openControls() { this.showOverlay('controls-modal'); },
@@ -2433,20 +2466,21 @@ const Auth={
   if(password.length<8){error.textContent='Пароль должен содержать минимум 8 символов.';return;}
   button.disabled=true;button.textContent='ПОДКЛЮЧЕНИЕ...';error.textContent='';
   try{
-   const response=await fetch(SUPABASE_URL+'/functions/v1/apex-account',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:this.mode,username,password})});
+   const response=await fetch(SUPABASE_URL+'/functions/v1/apex-account',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:this.mode,username,password,car_number:isRegister?Number(profileNumber||0):undefined})});
    const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось выполнить вход.');
    const {error:sessionError}=await apexSupabase.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});if(sessionError)throw sessionError;
    this.account=result.user;window.ApexSessionData={verified:true,role:result.user.role,username:result.user.username,userId:result.user.id,coins:result.user.coins};
-   if(isRegister){Save.raceNumber=profileNumber||'0';persistSave();}
+   Save.raceNumber=String(result.user.car_number??'0');persistSave();
    this.enterGame();
   }catch(e){error.textContent=e.message||'Ошибка соединения с сервером.';}
   finally{button.disabled=false;button.textContent=this.mode==='login'?'ВОЙТИ В ИГРУ':'ЗАРЕГИСТРИРОВАТЬСЯ';}
  },
  async restore(){
   const {data}=await apexSupabase.auth.getSession();if(!data.session){this.account=null;this.show();return;}
-  const {data:profile,error}=await apexSupabase.from('profiles').select('id,username,role,account_status,coins').eq('id',data.session.user.id).single();
+  const {data:profile,error}=await apexSupabase.from('profiles').select('id,username,role,account_status,coins,car_number').eq('id',data.session.user.id).single();
   if(error||!profile||profile.account_status!=='active'){await apexSupabase.auth.signOut();this.account=null;this.show();return;}
-  this.account={id:profile.id,username:profile.username,role:profile.role,coins:profile.coins};
+  this.account={id:profile.id,username:profile.username,role:profile.role,coins:profile.coins,car_number:profile.car_number};
+  Save.raceNumber=String(profile.car_number??'0');persistSave();
   window.ApexSessionData={verified:true,role:profile.role,username:profile.username,userId:profile.id,coins:profile.coins};this.enterGame();
  },
  enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';document.getElementById('coin-balance').textContent=Number(this.account.coins||0).toLocaleString('ru-RU');UI.showMainMenu();},
