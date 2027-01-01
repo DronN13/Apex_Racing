@@ -5,6 +5,64 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Apex Racing</title>
+<script>
+/* Apex Racing: global error reporter */
+(function(){
+  if(window.__apexErrorReporterInstalled) return;
+  window.__apexErrorReporterInstalled = true;
+  var entries = [], panel = null, logNode = null, countNode = null;
+  function safe(value){
+    try { if(value instanceof Error) return value.stack || (value.name+': '+value.message); if(typeof value==='string') return value; return JSON.stringify(value, function(k,v){ if(v instanceof Error) return {name:v.name,message:v.message,stack:v.stack}; return v; }, 2); }
+    catch(e){ try{return String(value);}catch(_){return '[unserializable value]';} }
+  }
+  function add(kind, message, detail){
+    var item = {time:new Date().toISOString(),type:kind,message:safe(message),details:detail?safe(detail):''};
+    entries.push(item); if(entries.length>100) entries.shift();
+    render();
+  }
+  function fullLog(){
+    return 'APEX RACING — ERROR REPORT\nGenerated: '+new Date().toISOString()+
+      '\nPage: '+location.href+'\nUser agent: '+navigator.userAgent+
+      '\n\n'+entries.map(function(e,i){return '['+(i+1)+'] '+e.time+' | '+e.type+'\n'+e.message+(e.details?'\n'+e.details:'');}).join('\n\n');
+  }
+  function ensurePanel(){
+    if(panel || !document.body) return;
+    var style=document.createElement('style');
+    style.textContent='#apex-error-panel{position:fixed;z-index:2147483647;right:14px;top:50%;transform:translateY(-50%);width:min(390px,calc(100vw - 28px));max-height:min(78vh,650px);display:none;flex-direction:column;background:rgba(12,16,25,.97);color:#f8fafc;border:1px solid rgba(248,113,113,.75);border-radius:13px;box-shadow:0 18px 55px #000b;font:12px/1.45 Inter,Arial,sans-serif;overflow:hidden;user-select:text}#apex-error-panel.apex-visible{display:flex}#apex-error-panel *{box-sizing:border-box;user-select:text}#apex-error-panel .apex-err-head{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;background:rgba(127,29,29,.38);font-weight:800;font-size:13px}#apex-error-panel .apex-err-count{color:#fca5a5;font-size:11px}#apex-error-panel .apex-err-body{padding:10px 12px;overflow:auto}#apex-error-panel .apex-err-note{color:#cbd5e1;margin-bottom:8px}#apex-error-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#05080e;border:1px solid #334155;border-radius:8px;padding:9px;color:#fecaca;font:11px/1.45 Consolas,monospace;max-height:290px;overflow:auto;margin:0}#apex-error-panel .apex-err-actions{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #334155}#apex-error-panel button{border:1px solid #64748b;border-radius:7px;background:#1e293b;color:white;padding:8px 10px;font-weight:700;cursor:pointer}#apex-error-panel button.apex-copy{background:#b91c1c;border-color:#ef4444;flex:1}#apex-error-panel .apex-err-foot{padding:0 12px 11px;color:#94a3b8;font-size:11px}';
+    document.head.appendChild(style);
+    panel=document.createElement('section'); panel.id='apex-error-panel'; panel.setAttribute('role','alert');
+    var head=document.createElement('div'); head.className='apex-err-head';
+    var title=document.createElement('span'); title.textContent='⚠ Error was occurred';
+    countNode=document.createElement('span'); countNode.className='apex-err-count';
+    head.append(title,countNode);
+    var body=document.createElement('div'); body.className='apex-err-body';
+    var note=document.createElement('div'); note.className='apex-err-note'; note.textContent='Произошла ошибка. Скопируйте полный лог и отправьте его в нашу Telegram-группу. Скоро всё исправим!';
+    logNode=document.createElement('pre'); body.append(note,logNode);
+    var actions=document.createElement('div'); actions.className='apex-err-actions';
+    var copy=document.createElement('button'); copy.className='apex-copy'; copy.textContent='Копировать полный лог';
+    copy.addEventListener('click',function(){var value=fullLog();if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(value).then(function(){copy.textContent='Лог скопирован ✓';setTimeout(function(){copy.textContent='Копировать полный лог';},1800);}).catch(function(){fallbackCopy(value,copy);});}else fallbackCopy(value,copy);});
+    var close=document.createElement('button'); close.textContent='Свернуть'; close.addEventListener('click',function(){panel.classList.remove('apex-visible');if(reopen)reopen.style.display='block';});
+    actions.append(copy,close);
+    var foot=document.createElement('div');foot.className='apex-err-foot';foot.textContent='Ссылка на Telegram-группу появится здесь позже.';
+    panel.append(head,body,actions,foot); document.body.appendChild(panel);
+    reopen=document.createElement('button');reopen.textContent='⚠ Ошибка ('+entries.length+')';reopen.style.cssText='display:none;position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:2147483647;background:#991b1b;color:white;border:1px solid #f87171;border-radius:9px;padding:10px;font-weight:800;cursor:pointer;';
+    reopen.addEventListener('click',function(){panel.classList.add('apex-visible');reopen.style.display='none';});document.body.appendChild(reopen);
+    render();
+  }
+  var reopen=null;
+  function fallbackCopy(value,button){var area=document.createElement('textarea');area.value=value;area.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(area);area.select();try{document.execCommand('copy');button.textContent='Лог скопирован ✓';}catch(e){button.textContent='Не удалось скопировать';}area.remove();setTimeout(function(){button.textContent='Копировать полный лог';},1800);}
+  function render(){if(!document.body)return;ensurePanelIfReady();if(!panel)return;countNode.textContent=entries.length+' событ.';logNode.textContent=fullLog();panel.classList.add('apex-visible');if(reopen){reopen.textContent='⚠ Ошибка ('+entries.length+')';reopen.style.display='none';}}
+  function ensurePanelIfReady(){if(!panel)ensurePanel();}
+  window.addEventListener('error',function(e){
+    if(e.target && e.target!==window){add('RESOURCE ERROR',(e.target.tagName||'resource')+' failed to load',{url:e.target.src||e.target.href||'',html:e.target.outerHTML||''});return;}
+    add('JAVASCRIPT ERROR',e.message||'Unknown JavaScript error',{file:e.filename||'',line:e.lineno||'',column:e.colno||'',stack:e.error&&e.error.stack||''});
+  },true);
+  window.addEventListener('unhandledrejection',function(e){add('UNHANDLED PROMISE REJECTION',e.reason,e.reason&&e.reason.stack||'');});
+  var originalConsoleError=console.error;
+  console.error=function(){try{add('CONSOLE.ERROR',Array.prototype.map.call(arguments,safe).join(' '));}catch(_){}return originalConsoleError.apply(console,arguments);};
+})();
+</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -3174,7 +3232,7 @@ setTimeout(()=>ApexLiveOperations.start(),1500);
 lastTime = performance.now();
 animate(lastTime);
 </script>
-<script src="./track-editor.js?v=20270101.24"></script>
-<script src="./apex-features.js?v=20270101.24"></script>
+<script src="./track-editor.js?v=20270101.25"></script>
+<script src="./apex-features.js?v=20270101.25"></script>
 </body>
 </html>
