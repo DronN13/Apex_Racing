@@ -1137,54 +1137,30 @@ function buildCarMesh(carDef, cfg) {
       bodyGroup.add(doorNum);
     }
   }
-  // Racing stripes / Stickers
-  if (cfg.decal === 'stripes') {
-    const stMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.2 });
-    for (const x of [-0.18, 0.18]) {
-      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, L * 0.34), stMat);
-      sh.position.set(x, 0.37, L * 0.26); sh.rotation.x = 0.1; bodyGroup.add(sh);
-      const sr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, cabLen * 0.86), stMat);
-      sr.position.set(x, 0.345 + carDef.roofH * 0.88, -0.18); bodyGroup.add(sr);
-    }
-  } else if (cfg.decal !== 'none' && (cfg.decal === 'number' ? cfg.numberDecalOwned : (!['cyber','retro','stealth','sakura','arctic','inferno','military','royal','sponsor'].includes(cfg.decal) || cfg.paidLiveryOwned))) {
-    const stickerLabels = {
-      apex: 'APEX RACING', turbo: 'TURBO DRIFT', rally: 'RALLY TEAM',
-      lightning: 'VOLT', flames: 'BURNOUT', carbon: 'CARBON',
-      number: 'RACE ' + (cfg.raceNumber || '0'), warning: 'CAUTION', checkered: 'CHECKER',
-      neon: 'NIGHT RUN', shark: 'SHARK', skull: 'SKULL RACING', cyber: 'CYBER CIRCUIT', retro: 'RETRO RACING', stealth: 'STEALTH', sakura: 'SAKURA DRIFT', arctic: 'ARCTIC STORM', inferno: 'INFERNO', military: 'URBAN CAMO', royal: 'ROYAL GOLD', sponsor: 'PRO SERIES'
-    };
-    const label = stickerLabels[cfg.decal] || 'RACING';
-    const stickerCanvas = document.createElement('canvas');
-    stickerCanvas.width = 512; stickerCanvas.height = 128;
-    const ctx = stickerCanvas.getContext('2d');
-    const palettes = {
-      apex: ['#f8fafc','#dc2626'], turbo: ['#facc15','#111827'],
-      rally: ['#ffffff','#2563eb'], lightning: ['#fef08a','#1d4ed8'],
-      flames: ['#fdba74','#b91c1c'], carbon: ['#e5e7eb','#374151'],
-      number: ['#ffffff','#111827'], warning: ['#fef08a','#991b1b'],
-      checkered: ['#ffffff','#111827'], neon: ['#67e8f9','#164e63'],
-      shark: ['#bae6fd','#0f172a'], skull: ['#f8fafc','#7f1d1d'], cyber: ['#67e8f9','#312e81'], retro: ['#fef3c7','#9a3412'], stealth: ['#cbd5e1','#111827'], sakura: ['#fbcfe8','#831843'], arctic: ['#e0f2fe','#075985'], inferno: ['#fed7aa','#7f1d1d'], military: ['#d9f99d','#365314'], royal: ['#fde68a','#713f12'], sponsor: ['#ffffff','#1d4ed8']
-    };
-    const palette = palettes[cfg.decal] || ['#ffffff','#111827'];
-    ctx.fillStyle = palette[1]; ctx.fillRect(0,0,512,128);
-    if (cfg.decal === 'checkered') {
-      for (let y=0;y<4;y++) for(let x=0;x<16;x++) if((x+y)%2===0){ctx.fillStyle='#fff';ctx.fillRect(x*32,y*32,32,32);}
-    } else {
-      ctx.fillStyle = palette[0]; ctx.font = '900 64px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText(label,256,66);
-      if (cfg.decal === 'lightning') { ctx.beginPath(); ctx.moveTo(28,18);ctx.lineTo(5,75);ctx.lineTo(35,75);ctx.lineTo(20,112);ctx.lineTo(72,52);ctx.lineTo(43,52);ctx.closePath();ctx.fill(); }
-      if (cfg.decal === 'flames') { ctx.fillStyle='#f97316';ctx.beginPath();ctx.moveTo(12,118);ctx.quadraticCurveTo(0,60,48,8);ctx.quadraticCurveTo(40,72,94,48);ctx.quadraticCurveTo(80,100,12,118);ctx.fill(); }
-    }
-    const stickerTex = new THREE.CanvasTexture(stickerCanvas); stickerTex.needsUpdate = true;
-    const stickerMat = new THREE.MeshBasicMaterial({ map: stickerTex, side: THREE.DoubleSide });
-    const hoodSticker = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.52, 0.28), stickerMat);
-    hoodSticker.position.set(0, 0.39, L * 0.31); hoodSticker.rotation.x = -Math.PI/2 + 0.08; bodyGroup.add(hoodSticker);
-    for (const side of [-1,1]) {
-      const sideSticker = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.26), stickerMat);
-      sideSticker.position.set(side * (W * 0.505), -0.04, -0.48);
-      sideSticker.rotation.y = side * Math.PI/2; bodyGroup.add(sideSticker);
-    }
-  }
+  // Multiple individually positioned, purchased body decals.
+  const decalLabels={apex:'APEX RACING',turbo:'TURBO DRIFT',rally:'RALLY TEAM',lightning:'VOLT',flames:'BURNOUT',carbon:'CARBON',warning:'CAUTION',checkered:'CHECKER',neon:'NIGHT RUN',shark:'SHARK',skull:'SKULL RACING',cyber:'CYBER CIRCUIT',retro:'RETRO RACING',stealth:'STEALTH',sakura:'SAKURA DRIFT',arctic:'ARCTIC STORM',inferno:'INFERNO',military:'URBAN CAMO',royal:'ROYAL GOLD',sponsor:'PRO SERIES'};
+  const decalPalettes={apex:['#f8fafc','#dc2626'],turbo:['#facc15','#111827'],rally:['#fff','#2563eb'],lightning:['#fef08a','#1d4ed8'],flames:['#fdba74','#b91c1c'],carbon:['#e5e7eb','#374151'],warning:['#fef08a','#991b1b'],checkered:['#fff','#111827'],neon:['#67e8f9','#164e63'],shark:['#bae6fd','#0f172a'],skull:['#f8fafc','#7f1d1d'],cyber:['#67e8f9','#312e81'],retro:['#fef3c7','#9a3412'],stealth:['#cbd5e1','#111827'],sakura:['#fbcfe8','#831843'],arctic:['#e0f2fe','#075985'],inferno:['#fed7aa','#7f1d1d'],military:['#d9f99d','#365314'],royal:['#fde68a','#713f12'],sponsor:['#fff','#1d4ed8']};
+  const decalPlacements={
+    hood:d=>({pos:[d.x||0,0.395+(d.y||0),L*0.31],rot:[-Math.PI/2+0.08,0,d.rotation||0],w:W*0.52,h:0.28}),
+    roof:d=>({pos:[d.x||0,0.3+carDef.roofH*0.88+0.055+(d.y||0),-0.18],rot:[-Math.PI/2,0,d.rotation||0],w:W*0.55,h:0.28}),
+    left_door:d=>({pos:[-W*0.505-(d.x||0),0.08+(d.y||0),0.05],rot:[0,-Math.PI/2,d.rotation||0],w:0.78,h:0.25}),
+    right_door:d=>({pos:[W*0.505+(d.x||0),0.08+(d.y||0),0.05],rot:[0,Math.PI/2,d.rotation||0],w:0.78,h:0.25}),
+    front:d=>({pos:[d.x||0,0.07+(d.y||0),L*0.478],rot:[0,0,d.rotation||0],w:0.58,h:0.22}),
+    rear:d=>({pos:[d.x||0,0.07+(d.y||0),-L*0.478],rot:[0,Math.PI,d.rotation||0],w:0.58,h:0.22})
+  };
+  (Array.isArray(cfg.decals)?cfg.decals:[]).forEach(d=>{
+    if(!d||!decalLabels[d.id])return;
+    const pal=decalPalettes[d.id]||['#fff','#111827'];
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+    const ctx=canvas.getContext('2d');ctx.fillStyle=pal[1];ctx.globalAlpha=.92;ctx.fillRect(0,0,512,128);ctx.globalAlpha=1;
+    if(d.id==='checkered'){for(let y=0;y<4;y++)for(let x=0;x<16;x++)if((x+y)%2===0){ctx.fillStyle='#fff';ctx.fillRect(x*32,y*32,32,32);}}
+    else{ctx.fillStyle=pal[0];ctx.font='900 58px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(decalLabels[d.id],256,66);}
+    const tex=new THREE.CanvasTexture(canvas);tex.needsUpdate=true;
+    const mat=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,transparent:true});
+    const place=(decalPlacements[d.position]||decalPlacements.hood)(d);
+    const meshDecal=new THREE.Mesh(new THREE.PlaneGeometry(place.w*(d.scale||1),place.h*(d.scale||1)),mat);
+    meshDecal.position.set(...place.pos);meshDecal.rotation.set(...place.rot);bodyGroup.add(meshDecal);
+  });
   const wheelPivot = new THREE.Group(); wheelPivot.position.set(-0.38, 0.36, 0.32);
   const steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.024, 8, 20), trimMat);
   wheelPivot.add(steerWheel); bodyGroup.add(wheelPivot);
@@ -2038,7 +2014,7 @@ const ApexShop = {
     const data=await res.json();if(!res.ok)throw new Error(data.error||'Ошибка магазина.');return data;
   },
   async refreshInventory() {
-    try { const data=await this.request('inventory');window.ApexSessionData=window.ApexSessionData||{};window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';const owned=new Set(window.ApexSessionData.inventory);if(!owned.has('engine_'+String(Save.engine||'V2').toLowerCase()))Save.engine='V2';if(!owned.has('spoiler_'+(Save.spoiler||'none')))Save.spoiler='none';if(!owned.has('drive_'+(Save.drivetrain||'RWD').toLowerCase()))Save.drivetrain='RWD';if(!owned.has('bumper_front_'+(Save.frontBumper||'stock')))Save.frontBumper='stock';if(!owned.has('bumper_rear_'+(Save.rearBumper||'stock')))Save.rearBumper='stock';if(!owned.has('tire_'+(Save.tireType||'street')))Save.tireType='street';if(!owned.has('rim_'+(Save.rimStyle||'5spoke')))Save.rimStyle='5spoke';if(!owned.has('tint_'+(Save.tint||'light')))Save.tint='light';persistSave();return data; }
+    try { const data=await this.request('inventory');window.ApexSessionData=window.ApexSessionData||{};window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';const owned=new Set(window.ApexSessionData.inventory);if(!owned.has('engine_'+String(Save.engine||'V2').toLowerCase()))Save.engine='V2';if(!owned.has('spoiler_'+(Save.spoiler||'none')))Save.spoiler='none';if(!owned.has('drive_'+(Save.drivetrain||'RWD').toLowerCase()))Save.drivetrain='RWD';if(!owned.has('bumper_front_'+(Save.frontBumper||'stock')))Save.frontBumper='stock';if(!owned.has('bumper_rear_'+(Save.rearBumper||'stock')))Save.rearBumper='stock';if(!owned.has('tire_'+(Save.tireType||'street')))Save.tireType='street';if(!owned.has('rim_'+(Save.rimStyle||'5spoke')))Save.rimStyle='5spoke';if(!owned.has('tint_'+(Save.tint||'light')))Save.tint='light';if(!owned.has('exhaust_'+(Save.exhaust||'dual')))Save.exhaust='dual';if(!owned.has('exhaust_offset'))Save.exhaustOffset=0;if(!owned.has('car_apex_sprint')&&Save.carId==='apex_sprint')Save.carId='apex_gt';Save.decals=(Array.isArray(Save.decals)?Save.decals:[]).filter(d=>owned.has('sticker_'+d.id));Save.decal='none';persistSave();return data; }
     catch(e){console.warn('Shop inventory:',e);return null;}
   },
   async buy(item) {
@@ -2102,9 +2078,10 @@ const Garage = {
   },
   setProp(k, v) {
     const ownedNow=new Set(window.ApexSessionData?.inventory||[]);
-    const required={engine:{V2:'engine_v2',V4:'engine_v4',V6:'engine_v6',V8:'engine_v8',V10:'engine_v10',V12:'engine_v12'},spoiler:Object.fromEntries(Object.keys(SPOILERS).map(x=>[x,'spoiler_'+x])),drivetrain:{RWD:'drive_rwd',FWD:'drive_fwd',AWD:'drive_awd'},frontBumper:{stock:'bumper_front_stock',sport:'bumper_front_sport',race:'bumper_front_race'},rearBumper:{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser'},tireType:{street:'tire_street',sport:'tire_sport',slick:'tire_slick'},rimStyle:{'5spoke':'rim_5spoke',multi:'rim_multi',dish:'rim_dish'},tint:{light:'tint_light',medium:'tint_medium',dark:'tint_dark'}};
+    const required={engine:{V2:'engine_v2',V4:'engine_v4',V6:'engine_v6',V8:'engine_v8',V10:'engine_v10',V12:'engine_v12'},spoiler:Object.fromEntries(Object.keys(SPOILERS).map(x=>[x,'spoiler_'+x])),drivetrain:{RWD:'drive_rwd',FWD:'drive_fwd',AWD:'drive_awd'},frontBumper:{stock:'bumper_front_stock',sport:'bumper_front_sport',race:'bumper_front_race'},rearBumper:{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser'},tireType:{street:'tire_street',sport:'tire_sport',slick:'tire_slick'},rimStyle:{'5spoke':'rim_5spoke',multi:'rim_multi',dish:'rim_dish'},tint:{light:'tint_light',medium:'tint_medium',dark:'tint_dark'},exhaust:{dual:'exhaust_dual',quad:'exhaust_quad',center:'exhaust_center'}};
     const req=required[k]?.[v];
     if(req&&!ownedNow.has(req)){toast('Сначала купи эту деталь в магазине.');this.renderControls();return;}
+    if(k==='exhaustOffset'&&!ownedNow.has('exhaust_offset')){toast('Сначала купи регулировку выхлопа.');this.renderControls();return;}
     if (k === 'mapMarkerColor' && !(window.ApexSessionData && window.ApexSessionData.verified === true && ['admin','owner'].includes(window.ApexSessionData.role))) {
       toast('Менять цвет точки может только администратор.');
       return;
@@ -2114,13 +2091,21 @@ const Garage = {
       const decal = document.getElementById('g-decal'); if (decal) decal.value = Save.decal || 'none';
       return;
     }
-    const paidLiveries = ['cyber','retro','stealth','sakura','arctic','inferno','military','royal','sponsor'];
-    if (k === 'decal' && paidLiveries.includes(v) && !(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('livery_' + v))) {
-      toast('Сначала купи этот набор оформления в магазине.');
-      const decal = document.getElementById('g-decal'); if (decal) decal.value = Save.decal || 'none';
-      return;
-    }
     Save[k] = v; persistSave(); this.rebuild(); this.updateStats();
+  },
+  openCustomization() {
+    const owned=new Set(window.ApexSessionData?.inventory||[]);
+    const names={apex:'APEX Motorsport',turbo:'TURBO Drift',rally:'RALLY TEAM',lightning:'Молния',flames:'Пламя',carbon:'Карбон',warning:'WARNING',checkered:'Клетчатый флаг',neon:'Night Runner',shark:'Shark Attack',skull:'Skull Racing',cyber:'Cyber Circuit',retro:'Retro Racing',stealth:'Stealth Carbon',sakura:'Sakura Drift',arctic:'Arctic Storm',inferno:'Inferno Flames',military:'Urban Camo',royal:'Royal Gold',sponsor:'Pro Sponsor Pack'};
+    const ids=Object.keys(names).filter(id=>owned.has('sticker_'+id));
+    const prev=document.getElementById('apex-customization-modal');if(prev)prev.remove();
+    const modal=document.createElement('div');modal.id='apex-customization-modal';modal.style.cssText='position:fixed;inset:0;z-index:180;background:rgba(2,6,15,.88);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:14px;';
+    modal.innerHTML='<div class="glass" style="width:min(760px,96vw);max-height:90vh;overflow:auto;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="font-racing">КАСТОМИЗАЦИЯ КУЗОВА</h2><button class="btn" id="custom-close">✕</button></div><p style="color:#aab6c8;font-size:12px">Добавляй любое количество купленных наклеек, выбирай поверхность и настраивай положение каждой отдельно.</p><div class="grid-2"><div><label class="field-label">Купленная наклейка</label><select id="custom-sticker"></select></div><div><label class="field-label">Место размещения</label><select id="custom-position"><option value="hood">Капот</option><option value="roof">Крыша</option><option value="left_door">Левая дверь</option><option value="right_door">Правая дверь</option><option value="front">Передний бампер</option><option value="rear">Задний бампер</option></select></div></div><div class="grid-2"><div><label class="field-label">Смещение X</label><input id="custom-x" type="range" min="-0.5" max="0.5" step="0.01" value="0"></div><div><label class="field-label">Смещение Y</label><input id="custom-y" type="range" min="-0.3" max="0.3" step="0.01" value="0"></div><div><label class="field-label">Размер</label><input id="custom-scale" type="range" min="0.4" max="2" step="0.05" value="1"></div><div><label class="field-label">Поворот</label><input id="custom-rotation" type="range" min="-3.14" max="3.14" step="0.05" value="0"></div></div><button class="btn btn-primary" id="custom-add" style="width:100%;margin:10px 0">＋ ДОБАВИТЬ НАКЛЕЙКУ</button><h3>Установленные наклейки</h3><div id="custom-decals-list" style="display:grid;gap:8px"></div><div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn" id="custom-done">ГОТОВО</button></div></div>';
+    document.body.append(modal);
+    const select=modal.querySelector('#custom-sticker');select.innerHTML=ids.map(id=>'<option value="'+id+'">'+names[id]+'</option>').join('')||'<option value="">Нет купленных наклеек</option>';
+    const list=modal.querySelector('#custom-decals-list');
+    const render=()=>{list.innerHTML=(Save.decals||[]).map((d,n)=>'<div class="glass" style="padding:9px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>'+((names[d.id]||d.id)+' · '+({hood:'Капот',roof:'Крыша',left_door:'Левая дверь',right_door:'Правая дверь',front:'Передний бампер',rear:'Задний бампер'}[d.position]||'Капот'))+'</span><button class="btn" data-remove="'+n+'">УДАЛИТЬ</button></div>').join('')||'<div style="color:#94a3b8;font-size:12px">Пока нет наклеек. Купи наклейку в магазине.</div>';list.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{Save.decals.splice(Number(b.dataset.remove),1);persistSave();this.rebuild();this.renderControls();render();});};
+    modal.querySelector('#custom-add').onclick=()=>{if(!ids.length){toast('Сначала купи наклейки в магазине.');return;}Save.decals=Array.isArray(Save.decals)?Save.decals:[];Save.decals.push({id:select.value,position:modal.querySelector('#custom-position').value,x:Number(modal.querySelector('#custom-x').value),y:Number(modal.querySelector('#custom-y').value),scale:Number(modal.querySelector('#custom-scale').value),rotation:Number(modal.querySelector('#custom-rotation').value)});persistSave();this.rebuild();this.renderControls();render();};
+    modal.querySelector('#custom-close').onclick=modal.querySelector('#custom-done').onclick=()=>modal.remove();render();
   },
   resetShape() {
     ['customWidth','customLength','customRoof','customHeight'].forEach(k => Save[k] = 1);
@@ -2143,20 +2128,29 @@ const Garage = {
     document.getElementById('g-plate').value = Save.plate;
     document.getElementById('g-racenum').value = Save.raceNumber || '0';
     document.getElementById('g-map-color').value = Save.mapMarkerColor || '#ef4444';
-    document.getElementById('g-decal').value = Save.decal || 'none';
     document.getElementById('g-rim-style').value = Save.rimStyle;
     document.getElementById('g-tire-type').value = Save.tireType;
     document.getElementById('g-front-bumper').value = Save.frontBumper;
     document.getElementById('g-rear-bumper').value = Save.rearBumper;
     document.getElementById('g-exhaust').value = Save.exhaust;
     document.getElementById('g-tint').value = Save.tint;
+    document.getElementById('g-exhaust-offset').value = Save.exhaustOffset||0;
     document.getElementById('g-height').value = Save.suspHeight;
     document.getElementById('g-custom-width').value = Save.customWidth || 1;
     document.getElementById('g-custom-length').value = Save.customLength || 1;
     document.getElementById('g-custom-roof').value = Save.customRoof || 1;
     document.getElementById('g-custom-height').value = Save.customHeight || 1;
     document.getElementById('g-stiff').value = Save.suspStiff;
-    const owned = new Set(window.ApexSessionData?.inventory || ['engine_v2','spoiler_none','drive_rwd','bumper_front_stock','bumper_rear_stock','tire_street','rim_5spoke','tint_light']);
+    const owned = new Set(window.ApexSessionData?.inventory || ['engine_v2','spoiler_none','drive_rwd','bumper_front_stock','bumper_rear_stock','tire_street','rim_5spoke','tint_light','exhaust_dual']);
+    const filterOwned=(id,map,fallback)=>{const el=document.getElementById(id);if(!el)return;[...el.options].forEach(o=>{const key=map[o.value];o.hidden=!!key&&!owned.has(key);o.disabled=!!key&&!owned.has(key);});if(!owned.has(map[el.value]))el.value=fallback;};
+    filterOwned('g-rim-style',{'5spoke':'rim_5spoke',multi:'rim_multi',dish:'rim_dish'},'5spoke');
+    filterOwned('g-tire-type',{street:'tire_street',sport:'tire_sport',slick:'tire_slick'},'street');
+    filterOwned('g-front-bumper',{stock:'bumper_front_stock',sport:'bumper_front_sport',race:'bumper_front_race'},'stock');
+    filterOwned('g-rear-bumper',{stock:'bumper_rear_stock',diffuser:'bumper_rear_diffuser',race:'bumper_rear_race'},'stock');
+    filterOwned('g-exhaust',{dual:'exhaust_dual',quad:'exhaust_quad',center:'exhaust_center'},'dual');
+    filterOwned('g-tint',{light:'tint_light',medium:'tint_medium',dark:'tint_dark'},'light');
+    const exhaustOffsetOwned=owned.has('exhaust_offset');document.getElementById('g-exhaust-offset').disabled=!exhaustOffsetOwned;document.getElementById('g-exhaust-offset-lock').textContent=exhaustOffsetOwned?'Регулировка куплена.':'Купи «Регулировка выхлопа» в магазине.';
+    const summary=document.getElementById('g-decals-summary');if(summary)summary.textContent='Наклеек на кузове: '+(Save.decals||[]).length;
     document.getElementById('g-engines').innerHTML = Object.entries(ENGINES).map(([k,e]) => {
       const item='engine_'+k.toLowerCase(), unlocked=owned.has(item), selected=Save.engine===k;
       return `<button class="btn ${selected?'btn-active':''}" style="justify-content:space-between;" ${unlocked?`onclick="Garage.setProp('engine','${k}'); Garage.renderControls();"`:'disabled'}><span><b>${e.name}</b> ${unlocked?'':'🔒 '+e.price.toLocaleString('ru-RU')+' монет'}</span><span style="font-size:12px;color:#cbd5e1;">${e.hp} л.с. • ${e.maxSpeed} км/ч</span></button>`;
@@ -2492,7 +2486,7 @@ const UI = {
   openPreRace() {
     document.getElementById('pr-track').innerHTML = TRACKS.map(t => `<option value="${t.id}" ${Save.trackId===t.id?'selected':''}>${t.name} (${t.country})</option>`).join('');
     if (Save.carId === 'apex_omega' && !hasFounderBundle()) Save.carId = 'apex_gt';
-    document.getElementById('pr-car').innerHTML = CARS.filter(c => c.id !== 'apex_omega' || hasFounderBundle()).map(c => `<option value="${c.id}" ${Save.carId===c.id?'selected':''}>${c.name}</option>`).join('');
+    document.getElementById('pr-car').innerHTML = CARS.filter(c => (c.id !== 'apex_omega' || hasFounderBundle()) && (c.id !== 'apex_sprint' || hasCarSprint())).map(c => `<option value="${c.id}" ${Save.carId===c.id?'selected':''}>${c.name}</option>`).join('');
     document.getElementById('pr-weather').value = Save.weather || 'clear';
     document.getElementById('pr-spec').textContent = `${Save.engine} • ${Save.drivetrain} • ${getCarStats().hp} л.с.`;
     this.showOverlay('prerace-modal');
@@ -2505,7 +2499,7 @@ const UI = {
     this.showOverlay('tracks-modal');
   },
   openCars() {
-    document.getElementById('cars-list').innerHTML = CARS.map(c => {
+    document.getElementById('cars-list').innerHTML = CARS.filter(c => c.id !== 'apex_sprint' || hasCarSprint()).map(c => {
       const locked = c.id === 'apex_omega' && !hasFounderBundle();
       return `<div class="glass" style="padding:16px; border-color:${Save.carId===c.id?'#ef4444':'rgba(255,255,255,0.12)'};"><div class="font-racing" style="font-size:16px; font-weight:800;">${c.name}</div><p style="font-size:12px; color:var(--muted); margin:6px 0 12px;">${c.desc}</p><div style="font-size:12px; line-height:1.8; margin-bottom:12px;">Базовая масса: <b>${c.baseMass} кг</b><br>Сцепление: <b>${c.baseGrip.toFixed(2)}</b><br>Двигатель: <b>${c.defaultEngine} (${c.defaultDrive})</b></div><button class="btn ${Save.carId===c.id?'btn-primary':''}" style="width:100%;" ${locked?'disabled':''} onclick="Save.carId='${c.id}'; persistSave(); UI.openCars(); toast('Автомобиль выбран');">${locked?'В наборе Founder Omega':(Save.carId===c.id ? 'Выбрано' : 'Выбрать')}</button></div>`;
     }).join('');
