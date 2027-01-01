@@ -60,6 +60,7 @@
   window.addEventListener('unhandledrejection',function(e){add('UNHANDLED PROMISE REJECTION',e.reason,e.reason&&e.reason.stack||'');});
   var originalConsoleError=console.error;
   console.error=function(){try{add('CONSOLE.ERROR',Array.prototype.map.call(arguments,safe).join(' '));}catch(_){}return originalConsoleError.apply(console,arguments);};
+  document.addEventListener('DOMContentLoaded',function(){if(entries.length)render();});
 })();
 </script>
 
