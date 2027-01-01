@@ -2149,7 +2149,7 @@ const Garage = {
     document.getElementById('g-custom-roof').value = Save.customRoof || 1;
     document.getElementById('g-custom-height').value = Save.customHeight || 1;
     document.getElementById('g-stiff').value = Save.suspStiff;
-    const owned = new Set(window.ApexSessionData?.inventory || ['engine_v2','spoiler_none','drive_rwd','bumper_front_stock','bumper_rear_stock','tire_street','rim_5spoke','tint_light','exhaust_dual']);
+    const owned = new Set(window.ApexSessionData?.inventory || ['engine_v2','spoiler_none','drive_rwd','bumper_front_stock','bumper_rear_stock','tire_street','rim_5spoke','tint_none','exhaust_dual']);
     const filterOwned=(id,map,fallback)=>{const el=document.getElementById(id);if(!el)return;[...el.options].forEach(o=>{const key=map[o.value];o.hidden=!!key&&!owned.has(key);o.disabled=!!key&&!owned.has(key);});if(!owned.has(map[el.value]))el.value=fallback;};
     filterOwned('g-rim-style',{'5spoke':'rim_5spoke',multi:'rim_multi',dish:'rim_dish'},'5spoke');
     filterOwned('g-tire-type',{street:'tire_street',sport:'tire_sport',slick:'tire_slick'},'street');
@@ -2655,8 +2655,8 @@ window.ApexTestMode={
   this.active=true;
   const testId='local-test-'+Date.now();
   Auth.account={id:testId,username:'Test_Racer',role:'player',coins:0,car_number:'0',testAccount:true};
-  window.ApexSessionData={verified:false,role:'player',username:'Test_Racer',userId:testId,coins:0,inventory:[],testAccount:true,creative:false,gameMode:'player'};
-  Save.coins=0;Save.raceNumber='0';
+  window.ApexSessionData={verified:false,role:'player',username:'Test_Racer',userId:testId,coins:0,inventory:['engine_v2','spoiler_none','drive_rwd','bumper_front_stock','bumper_rear_stock','tire_street','rim_5spoke','tint_none','exhaust_dual'],testAccount:true,creative:false,gameMode:'player'};
+  Save={...DEFAULT_SAVE,bestTimes:{}};Save.coins=0;Save.raceNumber='0';
   const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display='none';
   document.getElementById('account-chip-name').textContent='👤 Test_Racer · ТЕСТ';
   let banner=document.getElementById('apex-test-banner');
