@@ -2976,8 +2976,7 @@ const UI = {
     this.showOverlay('tracks-modal');
   },
   openCars() {
-    ApexFeatures.openShop();
-    setTimeout(()=>document.querySelector('#apex-shop-modal [data-shop-tab="cars"]')?.click(),0);
+    ApexShop.open().then(()=>document.querySelector('#apex-shop-modal [data-shop-tab="cars"]')?.click());
   },
   openGarage() { this.showOverlay('garage-ui'); Garage.open(); },
   setGarageTab(tab, btn) {
