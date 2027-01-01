@@ -2191,7 +2191,7 @@ const ApexShop = {
     const data=await res.json();if(!res.ok)throw new Error(data.error||'Ошибка магазина.');return data;
   },
   async refreshInventory() {
-    try { const data=await this.request('inventory');window.ApexSessionData=window.ApexSessionData||{};window.ApexSessionData.inventory=data.items.map(x=>x.item_id);if(data.unlimited)window.ApexSessionData.coins='infinity';const owned=new Set(window.ApexSessionData.inventory);if(!owned.has('engine_'+String(Save.engine||'V2').toLowerCase()))Save.engine='V2';if(!owned.has('spoiler_'+(Save.spoiler||'none')))Save.spoiler='none';if(!owned.has('drive_'+(Save.drivetrain||'RWD').toLowerCase()))Save.drivetrain='RWD';if(!owned.has('bumper_front_'+(Save.frontBumper||'stock')))Save.frontBumper='stock';if(!owned.has('bumper_rear_'+(Save.rearBumper||'stock')))Save.rearBumper='stock';if(!owned.has('tire_'+(Save.tireType||'street')))Save.tireType='street';if(!owned.has('rim_'+(Save.rimStyle||'5spoke')))Save.rimStyle='5spoke';if(!owned.has('tint_'+(Save.tint||'none')))Save.tint='none';if(!owned.has('exhaust_'+(Save.exhaust||'dual')))Save.exhaust='dual';if(!owned.has('exhaust_offset'))Save.exhaustOffset=0;if(!owned.has('car_apex_sprint')&&Save.carId==='apex_sprint')Save.carId='apex_gt';Save.decals=(Array.isArray(Save.decals)?Save.decals:[]).filter(d=>String(d.id||'').startsWith('custom_')||owned.has('sticker_'+d.id));Save.decal='none';persistSave();return data; }
+    try { const data=await this.request('inventory');window.ApexSessionData=window.ApexSessionData||{};window.ApexSessionData.inventory=data.items.map(x=>x.item_id);window.ApexSessionData.coins=data.unlimited?'infinity':Number(data.coins||0);if(Auth.account)Auth.account.coins=Number(data.coins||0);updateCoinCounter();const chipBalance=document.getElementById('account-chip-balance');if(chipBalance)chipBalance.textContent=window.ApexFormatCoins?.()||Number(data.coins||0).toLocaleString('ru-RU')+' 🪙';const owned=new Set(window.ApexSessionData.inventory);if(!owned.has('engine_'+String(Save.engine||'V2').toLowerCase()))Save.engine='V2';if(!owned.has('spoiler_'+(Save.spoiler||'none')))Save.spoiler='none';if(!owned.has('drive_'+(Save.drivetrain||'RWD').toLowerCase()))Save.drivetrain='RWD';if(!owned.has('bumper_front_'+(Save.frontBumper||'stock')))Save.frontBumper='stock';if(!owned.has('bumper_rear_'+(Save.rearBumper||'stock')))Save.rearBumper='stock';if(!owned.has('tire_'+(Save.tireType||'street')))Save.tireType='street';if(!owned.has('rim_'+(Save.rimStyle||'5spoke')))Save.rimStyle='5spoke';if(!owned.has('tint_'+(Save.tint||'none')))Save.tint='none';if(!owned.has('exhaust_'+(Save.exhaust||'dual')))Save.exhaust='dual';if(!owned.has('exhaust_offset'))Save.exhaustOffset=0;if(!owned.has('car_apex_sprint')&&Save.carId==='apex_sprint')Save.carId='apex_gt';Save.decals=(Array.isArray(Save.decals)?Save.decals:[]).filter(d=>String(d.id||'').startsWith('custom_')||owned.has('sticker_'+d.id));Save.decal='none';persistSave();return data; }
     catch(e){console.warn('Shop inventory:',e);return null;}
   },
   async buy(item) {
@@ -2911,7 +2911,7 @@ const ApexCoinSync=(()=>{
     if(Auth.account)Auth.account.coins=next;
     updateCoinCounter();
     const balance=document.getElementById('account-chip-balance');
-    if(balance)balance.textContent=next.toLocaleString('ru-RU')+' 🪙';
+    if(balance)balance.textContent=window.ApexFormatCoins?.()||next.toLocaleString('ru-RU')+' 🪙';
    }).subscribe();
  }
  return {start,stop};
