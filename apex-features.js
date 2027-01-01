@@ -51,7 +51,7 @@
     {id:'bg_mountain',cat:'Фоны',name:'Alpine Pass',desc:'Горный серпантин на закате.',price:1600,icon:'🏔️'},
     {id:'bg_pitlane',cat:'Фоны',name:'Grand Prix Pitlane',desc:'Паддок и боксы гоночной команды.',price:2200,icon:'🏎️'},
     {id:'bg_space',cat:'Фоны',name:'Midnight Space',desc:'Космический фон с планетой и звёздами.',price:2500,icon:'🌌'},
-    {id:'founder_omega_bundle',cat:'Суперлимитированные наборы',name:'APEX OMEGA — Founder Bundle',desc:'Единственный суперлимитированный набор: гиперкар APEX OMEGA, эксклюзивная ливрея, комплект наклеек и фон Founder Garage. Один набор на аккаунт.',price:100000,icon:'👑'}
+    {id:'founder_omega_bundle',cat:'Наборы',name:'APEX OMEGA — Founder Bundle',desc:'Большой комплект: гиперкар APEX OMEGA, эксклюзивная ливрея, комплект наклеек и фон Founder Garage. Один набор на аккаунт.',price:100000,icon:'👑'}
   ];
   const packs = {
     starter:['😀','😎','🔥','🏁','❤️','👍'],
