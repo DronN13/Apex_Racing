@@ -87,7 +87,7 @@
   };
   const admin=()=>{
     if(!window.ApexSessionData||!['admin','owner'].includes(window.ApexSessionData.role)||window.ApexSessionData.verified!==true)return;
-    panel('af-admin','АДМИН-ПАНЕЛЬ','<p>Роль администратора подтверждена сервером.</p><div class="af-grid"><div class="af-item">Игроки и профили</div><div class="af-item">Баны и модерация</div><div class="af-item">Управление серверами</div><div class="af-item">Публикация деталей и наклеек</div></div>');
+    panel('af-admin','АДМИН-ПАНЕЛЬ','<p>Роль администратора подтверждена сервером.</p><div class="af-grid"><div class="af-item">Игроки и профили</div><div class="af-item">Баны и модерация</div><div class="af-item">Управление серверами</div><div class="af-item">Публикация деталей и наклеек</div><div class="af-item" style="border-color:rgba(250,204,21,.55);background:rgba(120,83,9,.12)"><h3>🧪 ТЕСТОВЫЙ РЕЖИМ</h3><p>Войти как обычный игрок без прав администратора. Аккаунт существует только в памяти браузера и не создаётся на сервере.</p><button class="btn btn-primary" style="width:100%" onclick="ApexTestMode.start()">ЗАПУСТИТЬ ТЕСТ</button></div></div>');
   };
   window.ApexFeatures={openShop:shop,openEmotes,openAdmin:admin};
   window.addEventListener('keydown',e=>{
