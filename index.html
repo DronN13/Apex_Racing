@@ -1819,7 +1819,7 @@ function updatePlayerPhysics(dt) {
   playerCar.rpm = Math.min(1, Math.max(0.18, kmh / maxForGear));
   Sound.updateEngine(playerCar.rpm, Mode === 'racing', Math.min(1, Math.abs(latSpeed) / 8 + (handbrake && kmh > 25 ? 0.8 : 0)));
   const curT = cl.sample.t;
-  if (Mode === 'racing' && !raceCfg.practice && activeTrack.checkpoints?.length === 7) {
+  if (Mode === 'racing' && !raceCfg.practice && !window.ApexTestMode?.active && activeTrack.checkpoints?.length === 7) {
     const nextCp = activeTrack.checkpoints[raceCheckpointCursor];
     if (nextCp && playerCar.lastT < nextCp.t && curT >= nextCp.t) {
       const checkpointIndex = raceCheckpointCursor;
@@ -1866,21 +1866,26 @@ function updatePlayerPhysics(dt) {
         if (!Save.bestTimes[tid] || bestLap < Save.bestTimes[tid]) { Save.bestTimes[tid] = bestLap; persistSave(); }
       }
       const finalLap = currentLap >= raceCfg.laps;
-      ApexRace.completeLap().then(serverResult => {
-        if (!serverResult?.accepted) {
-          finishRace(serverResult || { accepted: false, error: 'Сервер не подтвердил прохождение контрольных точек.' });
-          return;
-        }
-        if (finalLap) {
-          if (serverResult.finished) finishRace(serverResult);
-          else finishRace({ accepted: false, error: 'Сервер не подтвердил завершение гонки.' });
-        } else {
-          currentLap++;
-          lapTimer = 0;
-          toast(`КРУГ ${currentLap} / ${raceCfg.laps}`);
-          Sound.beep(880, 0.22);
-        }
-      });
+      if (window.ApexTestMode?.active) {
+        if (finalLap) finishRace({ accepted: false, error: 'В локальном тестовом режиме результаты и награды не сохраняются.' });
+        else { currentLap++; lapTimer = 0; toast(`КРУГ ${currentLap} / ${raceCfg.laps}`); }
+      } else {
+        ApexRace.completeLap().then(serverResult => {
+          if (!serverResult?.accepted) {
+            finishRace(serverResult || { accepted: false, error: 'Сервер не подтвердил прохождение контрольных точек.' });
+            return;
+          }
+          if (finalLap) {
+            if (serverResult.finished) finishRace(serverResult);
+            else finishRace({ accepted: false, error: 'Сервер не подтвердил завершение гонки.' });
+          } else {
+            currentLap++;
+            lapTimer = 0;
+            toast(`КРУГ ${currentLap} / ${raceCfg.laps}`);
+            Sound.beep(880, 0.22);
+          }
+        });
+      }
     }
   }
   playerCar.lastT = curT; playerCar.totalProgress = (currentLap - 1) + curT;
@@ -2175,7 +2180,7 @@ const Game = {
     playerCar.vel.set(0,0,0); playerCar.speed = 0; playerCar.lastT = 0;
     raceTimer = 0; lapTimer = 0; currentLap = 1; bestLap = Infinity; checkpointPassed = false; raceCheckpointCursor = 0;
     Mode = 'countdown'; applyWeather(raceCfg.weather);
-    if (!raceCfg.practice) ApexRace.start();
+    if (!raceCfg.practice && !window.ApexTestMode?.active && window.ApexSessionData?.verified === true) ApexRace.start();
     document.getElementById('h-weather-lbl').textContent = 'Погода: ' + (raceCfg.weather === 'rain' ? 'Дождь' : raceCfg.weather === 'cloudy' ? 'Облачно' : 'Ясно');
     if (Save.showHud) document.getElementById('hud').classList.remove('hidden');
     const sl = document.getElementById('start-lights');
