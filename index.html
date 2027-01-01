@@ -173,6 +173,7 @@
   <div id="sl-3" class="light-bulb"></div>
 </div>
 
+<div id="apex-test-banner" class="hidden" style="position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:150;padding:9px 14px;border:1px solid rgba(250,204,21,.65);border-radius:12px;background:rgba(45,32,5,.94);box-shadow:0 8px 28px rgba(0,0,0,.4);font-size:12px;font-weight:800;display:flex;align-items:center;gap:12px;">🧪 ТЕСТОВЫЙ ИГРОК · ЛОКАЛЬНЫЙ · БЕЗ СОХРАНЕНИЯ <button class="btn" style="padding:6px 10px;font-size:11px;" onclick="ApexTestMode.stop()">ВЫЙТИ ИЗ ТЕСТА</button></div>
 <div id="coin-counter" class="glass" style="position:fixed;top:12px;right:14px;z-index:90;padding:9px 14px;border:1px solid rgba(250,204,21,.35);font-weight:900;color:#facc15;display:flex;gap:8px;align-items:center;">🪙 <span>Монеты: <b id="coin-balance">—</b></span></div>
 <div id="account-screen">
   <div class="glass account-card">
@@ -703,6 +704,7 @@ function loadSave() {
   } catch (e) { return { ...DEFAULT_SAVE, bestTimes: {} }; }
 }
 function persistSave() {
+  if(window.ApexTestMode?.active)return;
   try { localStorage.setItem('apex_racing_3d_v1', JSON.stringify(Save)); } catch (e) {}
 }
 function hasFounderBundle() {
@@ -1482,12 +1484,31 @@ let raceTimer = 0, lapTimer = 0, currentLap = 1, bestLap = Infinity, checkpointP
 let wrongWayTimer = 0, lastCheckpointIdx = 0;
 let lastTime = 0, gYaw = 0.7, gPitch = 0.25, gDist = 7.4, gDragging = false, gLastX = 0, gLastY = 0;
 
+function createRacerNameTag(name, color='#fbbf24') {
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='rgba(3,8,18,.78)';ctx.strokeStyle=color;ctx.lineWidth=5;
+  const x=10,y=10,w=492,h=92,r=26;
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.font='800 42px Inter, Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.shadowColor=color;ctx.shadowBlur=9;ctx.fillStyle='#fff';ctx.fillText(String(name||'Гонщик').slice(0,20),256,58,450);
+  const texture=new THREE.CanvasTexture(canvas);texture.minFilter=THREE.LinearFilter;
+  const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false});
+  const sprite=new THREE.Sprite(material);sprite.scale.set(3.2,.7,1);sprite.renderOrder=1000;return sprite;
+}
+function setRacerNameTagPosition(tag, pos) {
+  if(tag&&pos)tag.position.set(pos.x,pos.y+3.15,pos.z);
+}
 function createPlayerEntity() {
   if (playerCar && playerCar.mesh) scene.remove(playerCar.mesh.root);
+  if (playerCar && playerCar.nameTag) { scene.remove(playerCar.nameTag); playerCar.nameTag.material.map?.dispose(); playerCar.nameTag.material.dispose(); }
   const carDef = getCarDef();
   const mesh = buildCarMesh(carDef, { ...Save, numberDecalOwned: !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('race_number_decal')), paidLiveryOwned: !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('livery_' + Save.decal)) });
   scene.add(mesh.root);
-  playerCar = { mesh, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), speed: 0, steer: 0, wheelSpin: 0, pitch: 0, roll: 0, boost: 1.0, gear: 1, rpm: 0.15, lap: 1, totalProgress: 0, lastT: 0 };
+  const username=window.ApexSessionData?.username||Auth.account?.username||'Вы';
+  const nameTag=createRacerNameTag(username,'#fbbf24');scene.add(nameTag);
+  playerCar = { mesh, nameTag, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), speed: 0, steer: 0, wheelSpin: 0, pitch: 0, roll: 0, boost: 1.0, gear: 1, rpm: 0.15, lap: 1, totalProgress: 0, lastT: 0 };
+  setRacerNameTagPosition(nameTag,playerCar.pos);
 }
 function createAIEntities() {
   aiCars.forEach(a => scene.remove(a.mesh.root)); aiCars = [];
@@ -1645,6 +1666,7 @@ function updatePlayerPhysics(dt) {
   playerCar.wheelSpin += fwdSpeed * dt * 2.6;
   const m = playerCar.mesh;
   m.root.position.copy(playerCar.pos); m.root.rotation.y = playerCar.yaw;
+  setRacerNameTagPosition(playerCar.nameTag,playerCar.pos);
   m.bodyGroup.rotation.x = playerCar.pitch; m.bodyGroup.rotation.z = playerCar.roll;
   m.brakeMat.emissiveIntensity = (brake || handbrake) ? 3.0 : 0.8;
   const flameTime = performance.now() * 0.018;
@@ -2023,6 +2045,7 @@ function animate(now) {
 let _plateTimer = null;
 const ApexShop = {
   async request(action, item_id) {
+    if(window.ApexTestMode?.active)throw new Error('Магазин и покупки отключены в локальном тестовом режиме.');
     const {data:{session}}=await apexSupabase.auth.getSession();
     if(!session)throw new Error('Сначала войди в аккаунт.');
     const res=await fetch(SUPABASE_URL+'/functions/v1/apex-shop',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,item_id})});
@@ -2181,7 +2204,7 @@ const Multiplayer={
  room:null,channel:null,sendTimer:null,ready:false,remoteCars:new Map(),
  chatMessages:[],voiceEnabled:false,voiceMuted:false,localStream:null,voicePeers:new Map(),remoteAudio:new Map(),pendingIce:new Map(),
  status(t){document.getElementById('mp-status').textContent=t;},
- open(){if(!Auth.isLoggedIn())return toast('Сначала войди в аккаунт.');document.getElementById('multiplayer-modal').classList.remove('hidden');document.getElementById('multiplayer-modal').classList.add('active');this.refreshRooms();},
+ open(){if(window.ApexTestMode?.active)return toast('В тестовом режиме сетевые комнаты отключены: тестовый аккаунт существует только локально.');if(!Auth.isLoggedIn())return toast('Сначала войди в аккаунт.');document.getElementById('multiplayer-modal').classList.remove('hidden');document.getElementById('multiplayer-modal').classList.add('active');this.refreshRooms();},
  close(){document.getElementById('multiplayer-modal').classList.add('hidden');document.getElementById('multiplayer-modal').classList.remove('active');},
  async refreshRooms(){
   this.status('Загружаем комнаты...');
@@ -2240,7 +2263,7 @@ const Multiplayer={
   players.forEach(p=>{const row=document.createElement('div');row.className='glass';row.style.cssText='padding:9px 12px;font-size:13px;';row.textContent=(p.username||'Гонщик')+(p.userId===this.room.host_id?' · СОЗДАТЕЛЬ':'')+(p.ready?' · ГОТОВ':'')+(p.voice?(p.muted?' · 🎙️ без звука':' · 🎙️ голос включён'):'');list.append(row);});
   document.getElementById('mp-room-info').textContent='Игроков онлайн: '+players.length+'/'+this.room.max_players+' · Трасса: '+this.room.track_id;
   const activeIds=new Set(players.map(p=>p.userId));
-  for(const [id,remote] of this.remoteCars){if(!activeIds.has(id)){scene.remove(remote.mesh.root);this.remoteCars.delete(id);}}
+  for(const [id,remote] of this.remoteCars){if(!activeIds.has(id)){scene.remove(remote.mesh.root);if(remote.nameTag){scene.remove(remote.nameTag);remote.nameTag.material.map?.dispose();remote.nameTag.material.dispose();}this.remoteCars.delete(id);}}
   this.syncVoicePeers(players);
  },
  async toggleReady(){this.ready=!this.ready;await this.updatePresence();if(this.channel)await this.channel.send({type:'broadcast',event:'lobby-refresh',payload:{}});},
@@ -2353,14 +2376,14 @@ const Multiplayer={
   await this.stopVoice();
   if(this.channel){await this.channel.untrack();await apexSupabase.removeChannel(this.channel);}
   if(this.room){if(this.room.host_id===Auth.account.id)await apexSupabase.from('game_rooms').delete().eq('id',this.room.id);else await apexSupabase.from('room_members').delete().eq('room_id',this.room.id).eq('user_id',Auth.account.id);}
-  this.channel=null;this.room=null;for(const v of this.remoteCars.values())scene.remove(v.mesh.root);this.remoteCars.clear();
+  this.channel=null;this.room=null;for(const v of this.remoteCars.values()){scene.remove(v.mesh.root);if(v.nameTag){scene.remove(v.nameTag);v.nameTag.material.map?.dispose();v.nameTag.material.dispose();}}this.remoteCars.clear();
   document.getElementById('mp-room').classList.add('hidden');document.getElementById('mp-lobby').classList.remove('hidden');this.status('Ты покинул комнату.');this.refreshRooms();
  },
  updateRemote(p){
   if(!p||p.userId===Auth.account.id||![p.x,p.z,p.yaw].every(Number.isFinite))return;
   let r=this.remoteCars.get(p.userId);
-  if(!r){const remoteCar=CARS.find(c=>c.id===p.carId)||CARS[0];const mesh=buildCarMesh(remoteCar,{bodyColor:p.color||'#38bdf8',rimColor:p.rimColor||'#e2e8f0',tint:p.tint||'dark'});scene.add(mesh.root);r={mesh};this.remoteCars.set(p.userId,r);}
-  r.mesh.root.position.set(p.x,p.y||0,p.z);r.mesh.root.rotation.y=p.yaw;
+  if(!r){const remoteCar=CARS.find(c=>c.id===p.carId)||CARS[0];const mesh=buildCarMesh(remoteCar,{bodyColor:p.color||'#38bdf8',rimColor:p.rimColor||'#e2e8f0',tint:p.tint||'dark'});scene.add(mesh.root);const nameTag=createRacerNameTag(p.username||'Гонщик','#60a5fa');scene.add(nameTag);r={mesh,nameTag};this.remoteCars.set(p.userId,r);}
+  r.mesh.root.position.set(p.x,p.y||0,p.z);r.mesh.root.rotation.y=p.yaw;setRacerNameTagPosition(r.nameTag,r.mesh.root.position);
  },
  startSync(){
   if(this.sendTimer)clearInterval(this.sendTimer);
@@ -2631,6 +2654,35 @@ const Auth={
  enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(this.account.role)?'inline-flex':'none';updateCoinCounter();UI.showMainMenu();},
  async logout(){if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
  isLoggedIn(){return !!this.account;}
+};
+window.ApexTestMode={
+ active:false,originalAccount:null,originalSession:null,originalSave:null,
+ start(){
+  const session=window.ApexSessionData;
+  if(!session||session.verified!==true||!['admin','owner'].includes(session.role)){toast('Тестовый режим доступен только администратору.');return;}
+  if(this.active)return;
+  this.originalAccount=Auth.account;this.originalSession={...session};this.originalSave=JSON.parse(JSON.stringify(Save));
+  this.active=true;
+  const testId='local-test-'+Date.now();
+  Auth.account={id:testId,username:'Test_Racer',role:'player',coins:0,car_number:'0',testAccount:true};
+  window.ApexSessionData={verified:false,role:'player',username:'Test_Racer',userId:testId,coins:0,inventory:[],testAccount:true,creative:false,gameMode:'player'};
+  Save.coins=0;Save.raceNumber='0';
+  const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display='none';
+  const banner=document.getElementById('apex-test-banner');if(banner)banner.classList.remove('hidden');
+  createPlayerEntity();updateCoinCounter();UI.showMainMenu();
+  toast('Локальный тестовый аккаунт создан. Данные не сохраняются на сервер.');
+ },
+ stop(){
+  if(!this.active)return;
+  this.active=false;
+  Auth.account=this.originalAccount;window.ApexSessionData=this.originalSession;
+  if(this.originalSave){Object.keys(Save).forEach(k=>delete Save[k]);Object.assign(Save,this.originalSave);}
+  this.originalAccount=null;this.originalSession=null;this.originalSave=null;
+  const banner=document.getElementById('apex-test-banner');if(banner)banner.classList.add('hidden');
+  const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(Auth.account?.role)?'inline-flex':'none';
+  createPlayerEntity();updateCoinCounter();UI.showMainMenu();
+  toast('Тестовый режим завершён. Возвращён основной аккаунт.');
+ }
 };
 applyGraphicsQuality();
 updateCoinCounter();
