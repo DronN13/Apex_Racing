@@ -3187,6 +3187,44 @@ window.ApexTestMode={
   toast('Тестовый режим завершён. Возвращён основной аккаунт.');
  }
 };
+const ApexLiveOperations=(()=>{
+ let maintenanceWasActive=false,buildVersion=null,stopped=false,banChannel=null;
+ const overlayId='apex-live-maintenance';
+ function show(message){
+  let el=document.getElementById(overlayId);
+  if(!el){el=document.createElement('div');el.id=overlayId;el.style.cssText='position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(2,6,15,.97);color:#fff;text-align:center;font-family:Arial,sans-serif;';
+   el.innerHTML='<div style="max-width:560px"><div style="font-size:46px;margin-bottom:18px">🛠️</div><h1 style="font-size:clamp(22px,5vw,34px);margin:0 0 14px">ТЕХНИЧЕСКИЕ РАБОТЫ</h1><p id="apex-maintenance-message" style="font-size:16px;line-height:1.6;color:#cbd5e1"></p><div style="margin-top:18px;color:#94a3b8;font-size:12px">Страница обновится автоматически после завершения работ.</div></div>';
+   document.body.append(el);
+  }
+  const p=el.querySelector('#apex-maintenance-message');if(p)p.textContent=message||'Извините, работа временно прервана. Идут технические работы.';
+ }
+ function hide(){document.getElementById(overlayId)?.remove();}
+ async function check(){
+  if(stopped)return;
+  try{
+   const base=location.pathname.replace(/[^/]*$/,'');
+   const m=await fetch(base+'maintenance.json?ts='+Date.now(),{cache:'no-store'});
+   if(m.ok){
+    const state=await m.json();
+    if(state.maintenance){maintenanceWasActive=true;show(state.message);return;}
+    if(maintenanceWasActive){location.reload();return;}
+   }
+  }catch(_){}
+  try{
+   const v=await fetch(location.pathname.replace(/[^/]*$/,'')+'version.json?ts='+Date.now(),{cache:'no-store'});
+   if(v.ok){const data=await v.json();if(buildVersion===null)buildVersion=data.version;else if(data.version&&data.version!==buildVersion){location.reload();return;}}
+  }catch(_){}
+ }
+ function start(){check();setInterval(check,7000);const id=Auth.account?.id;
+  if(id&&!window.ApexTestMode?.active){
+   banChannel=apexSupabase.channel('apex-account-status:'+id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'profiles',filter:'id=eq.'+id},payload=>{
+    if(payload.new?.account_status&&payload.new.account_status!=='active'){stopped=true;show('Доступ к аккаунту приостановлен администратором.');apexSupabase.auth.signOut().catch(()=>{});}
+   }).subscribe();
+  }
+ }
+ return {start,check};
+})();
+window.ApexLiveOperations=ApexLiveOperations;
 applyGraphicsQuality();
 updateCoinCounter();
 setInterval(updateCoinCounter, 1000);
