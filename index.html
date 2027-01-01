@@ -2440,10 +2440,9 @@ const Multiplayer={
  },
  async createRoom(){
   const name=(prompt('Название комнаты:','Apex Race')||'').trim().slice(0,40);if(!name)return;
-  const {data,error}=await apexSupabase.from('game_rooms').insert({host_id:Auth.account.id,name,track_id:Save.trackId||'default',max_players:8}).select().single();
+  const {data,error}=await apexSupabase.from('game_rooms').insert({host_id:Auth.account.id,name,track_id:Save.trackId||'nurburgring',max_players:8}).select().single();
   if(error){this.status('Не удалось создать комнату: '+error.message);return;}
-  const {error:memberError}=await apexSupabase.from('room_members').insert({room_id:data.id,user_id:Auth.account.id});
-  if(memberError){await apexSupabase.from('game_rooms').delete().eq('id',data.id);this.status('Не удалось зарегистрировать создателя комнаты: '+memberError.message);return;}
+  // The database trigger adds the host to room_members atomically with room creation.
   await this.enterRoom(data);
  },
  async joinRoom(room){
