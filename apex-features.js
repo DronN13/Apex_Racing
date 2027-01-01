@@ -95,13 +95,51 @@
   };
   const admin=()=>{
     if(!window.ApexSessionData||!['admin','owner'].includes(window.ApexSessionData.role)||window.ApexSessionData.verified!==true)return;
-    panel('af-admin','АДМИН-ПАНЕЛЬ','<p>Роль администратора подтверждена сервером.</p><div class="af-grid"><div class="af-item"><h3>👥 Игроки и профили</h3><p>Список игроков, выдача монет и подарков.</p><button class="btn btn-primary" style="width:100%" onclick="ApexFeatures.openPlayers()">ОТКРЫТЬ ИГРОКОВ</button></div><div class="af-item">Баны и модерация</div><div class="af-item">Управление серверами</div><div class="af-item">Публикация деталей и наклеек</div><div class="af-item" style="border-color:rgba(250,204,21,.55);background:rgba(120,83,9,.12)"><h3>🧪 ТЕСТОВЫЙ РЕЖИМ</h3><p>Войти как обычный игрок без прав администратора. Аккаунт существует только в памяти браузера и не создаётся на сервере.</p><button class="btn btn-primary" style="width:100%" onclick="ApexTestMode.start()">ЗАПУСТИТЬ ТЕСТ</button></div></div>');
+    panel('af-admin','АДМИН-ПАНЕЛЬ','<p>Роль администратора подтверждена сервером.</p><div class="af-grid"><div class="af-item"><h3>👥 Игроки и профили</h3><p>Список игроков, выдача монет и подарков.</p><button class="btn btn-primary" style="width:100%" onclick="ApexFeatures.openPlayers()">ОТКРЫТЬ ИГРОКОВ</button></div><div class="af-item">Баны и модерация</div><div class="af-item">Управление серверами</div><div class="af-item"><h3>🧩 Свои детали и наклейки</h3><p>Загрузка уникальных наклеек, моделей деталей и украшений. Публикация доступна только администратору.</p><button class="btn btn-primary" style="width:100%" onclick="ApexFeatures.openAssets()">ОТКРЫТЬ БИБЛИОТЕКУ</button></div><div class="af-item" style="border-color:rgba(250,204,21,.55);background:rgba(120,83,9,.12)"><h3>🧪 ТЕСТОВЫЙ РЕЖИМ</h3><p>Войти как обычный игрок без прав администратора. Аккаунт существует только в памяти браузера и не создаётся на сервере.</p><button class="btn btn-primary" style="width:100%" onclick="ApexTestMode.start()">ЗАПУСТИТЬ ТЕСТ</button></div></div>');
   };
   const adminRequest=async(action,payload={})=>{
     const {data:{session}}=await apexSupabase.auth.getSession();
     if(!session)throw new Error('Сначала войди в аккаунт.');
     const res=await fetch(SUPABASE_URL+'/functions/v1/apex-admin',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...payload})});
     const data=await res.json();if(!res.ok)throw new Error(data.error||'Ошибка админ-панели.');return data;
+  };
+  const openAssets=async()=>{
+    if(window.ApexSessionData?.verified!==true||!['admin','owner'].includes(window.ApexSessionData.role)){toast('Загружать и изменять игровые файлы может только администратор.');return;}
+    const prev=document.getElementById('af-assets-modal');if(prev)prev.remove();
+    const modal=document.createElement('div');modal.id='af-assets-modal';modal.className='af-panel';
+    modal.innerHTML='<div class="glass af-card" style="max-width:900px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="font-racing">БИБЛИОТЕКА APEX</h2><button class="btn" id="af-assets-close">✕</button></div><p style="font-size:12px;color:#aab6c8">Только администратор может добавлять, публиковать и удалять уникальные игровые файлы.</p><div class="glass" style="padding:12px;margin:12px 0"><label class="field-label">Тип файла</label><select id="af-asset-type"><option value="stickers">Уникальная наклейка (PNG / JPG / WebP)</option><option value="parts">3D-деталь или украшение (GLB / GLTF)</option></select><label class="field-label">Файл</label><input id="af-asset-file" type="file" accept=".png,.jpg,.jpeg,.webp,.glb,.gltf,model/gltf-binary,model/gltf+json" style="width:100%;user-select:text"><button class="btn btn-primary" id="af-asset-upload" style="width:100%;margin-top:10px">ЗАГРУЗИТЬ И ОПУБЛИКОВАТЬ</button><div id="af-asset-status" style="font-size:11px;color:#aab6c8;margin-top:8px"></div></div><h3>Опубликованные и черновые файлы</h3><div id="af-asset-list" style="display:grid;gap:8px"></div></div>';
+    document.body.append(modal);
+    const status=modal.querySelector('#af-asset-status'),list=modal.querySelector('#af-asset-list');
+    modal.querySelector('#af-assets-close').onclick=()=>modal.remove();
+    const refresh=async()=>{
+      try{
+        const r=await ApexPrivateAssets.manage('list');list.innerHTML='';
+        (r.assets||[]).forEach(asset=>{
+          const row=document.createElement('div');row.className='glass';row.style.cssText='padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap';
+          const label=document.createElement('span');label.style.cssText='font-size:12px;overflow-wrap:anywhere';label.textContent=(asset.path.includes('/stickers/')?'Наклейка · ':asset.path.includes('/parts/')?'3D-деталь · ':'Файл · ')+asset.path.split('/').pop()+' · '+(asset.enabled?'Опубликован':'Черновик');
+          const actions=document.createElement('span');actions.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+          const toggle=document.createElement('button');toggle.className='btn';toggle.textContent=asset.enabled?'СНЯТЬ':'ОПУБЛИКОВАТЬ';toggle.onclick=async()=>{try{await ApexPrivateAssets.manage(asset.enabled?'unpublish':'publish',asset.path);await refresh();}catch(e){status.textContent=e.message;}};
+          const del=document.createElement('button');del.className='btn';del.textContent='УДАЛИТЬ';del.style.background='#7f1d1d';del.onclick=async()=>{if(!confirm('Удалить файл '+asset.path+'?'))return;try{await ApexPrivateAssets.manage('delete',asset.path);await refresh();}catch(e){status.textContent=e.message;}};
+          actions.append(toggle,del);row.append(label,actions);list.append(row);
+        });
+        if(!list.children.length)list.textContent='Файлов пока нет.';
+      }catch(e){list.textContent=e.message;}
+    };
+    modal.querySelector('#af-asset-upload').onclick=async()=>{
+      const file=modal.querySelector('#af-asset-file').files?.[0];if(!file){status.textContent='Сначала выбери файл.';return;}
+      const type=modal.querySelector('#af-asset-type').value;
+      const ext=(file.name.split('.').pop()||'').toLowerCase();
+      const allowed=type==='stickers'?['png','jpg','jpeg','webp']:['glb','gltf'];
+      if(!allowed.includes(ext)){status.textContent='Формат не подходит для выбранного типа.';return;}
+      if(file.size>12*1024*1024){status.textContent='Максимальный размер файла — 12 МБ.';return;}
+      const safe=file.name.replace(/[^A-Za-z0-9_.-]/g,'_').slice(-90);
+      const path='published/'+(type==='stickers'?'stickers':'parts')+'/'+Date.now()+'_'+safe;
+      const btn=modal.querySelector('#af-asset-upload');btn.disabled=true;btn.textContent='ЗАГРУЗКА...';status.textContent='';
+      try{await ApexPrivateAssets.upload(path,file);await ApexPrivateAssets.manage('publish',path);status.textContent='Файл загружен и опубликован: '+safe;modal.querySelector('#af-asset-file').value='';await refresh();}
+      catch(e){status.textContent=e.message||'Не удалось загрузить файл.';}
+      finally{btn.disabled=false;btn.textContent='ЗАГРУЗИТЬ И ОПУБЛИКОВАТЬ';}
+    };
+    await refresh();
   };
   const openPlayers=async()=>{
     const prev=document.getElementById('af-players-modal');if(prev)prev.remove();
@@ -168,7 +206,7 @@
     search.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(loadPlayers,250);};
     await loadPlayers();
   };
-  window.ApexFeatures={openShop:shop,openEmotes,openAdmin:admin,openPlayers};
+  window.ApexFeatures={openShop:shop,openEmotes,openAdmin:admin,openPlayers,openAssets};
   window.addEventListener('keydown',e=>{
     if(e.repeat)return;
     if(e.code==='KeyI'&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){e.preventDefault();openEmotes();}
