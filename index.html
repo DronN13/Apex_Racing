@@ -67,7 +67,14 @@
   .overlay.active { pointer-events: auto; }
   .hidden { display: none !important; }
 
-  #main-menu > div:first-child { position:fixed; top:36px; left:42px; right:auto; z-index:3; text-align:left; transition:left .65s cubic-bezier(.2,.8,.2,1),top .65s cubic-bezier(.2,.8,.2,1),transform .65s cubic-bezier(.2,.8,.2,1); }
+  #main-menu > div:first-child { position:fixed; top:30px; left:34px; right:auto; z-index:96; text-align:left; pointer-events:none; transition:left .65s cubic-bezier(.2,.8,.2,1),top .65s cubic-bezier(.2,.8,.2,1),transform .65s cubic-bezier(.2,.8,.2,1); }
+  #main-menu .menu-nav > .btn:first-child { position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:96; min-width:210px; }
+  #main-menu .menu-nav > .btn:first-child:hover { transform:translateX(-50%) translateY(-1px); }
+  #coin-counter { top:12px !important; right:14px !important; z-index:97 !important; }
+  #account-chip { top:auto !important; right:auto !important; left:16px !important; bottom:30px !important; z-index:97 !important; max-width:calc(100vw - 32px); }
+  #account-chip-balance { display:none !important; }
+  #admin-menu-button { position:fixed !important; top:12px !important; right:190px !important; z-index:98 !important; white-space:nowrap; }
+  @media(max-width:600px){ #main-menu .menu-nav > .btn:first-child{top:10px;min-width:170px;padding:10px 12px;font-size:12px;} #admin-menu-button{right:150px !important;padding:9px 10px;font-size:11px;} #main-menu > div:first-child{top:66px;left:18px;} #main-menu > div:first-child h1{font-size:34px !important;} #account-chip{left:10px !important;bottom:22px !important;} }
   #car-showroom-panel { display:none !important; }
   #main-menu.showroom-mode { padding:0; background:transparent; z-index:151; pointer-events:none; }
   #main-menu.showroom-mode > div:first-child { top:auto; bottom:22px; left:auto; right:28px; z-index:151; text-align:right; transform:translateY(0); }
@@ -236,10 +243,8 @@
   </div>
   <div class="menu-nav">
     <button class="btn btn-primary" onclick="UI.openPreRace()">🏁 Начать гонку</button>
-    <button class="btn" onclick="Multiplayer.open()">🌐 Мультиплеер</button>
     <button class="btn" onclick="ApexFeatures.openPlayers()">👥 Игроки</button>
     <button class="btn btn-primary" onclick="Game.startPractice()">🛠️ Тестовая площадка</button>
-    <button class="btn" onclick="UI.openTracks()">🛣️ Выбрать трассу</button>
     <button class="btn" onclick="UI.openCars()">🚗 Выбрать автомобиль</button>
     <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
     <button id="shop-menu-button" class="btn" onclick="ApexFeatures.openShop()">🛒 Магазин</button>
@@ -578,6 +583,7 @@
       <button class="btn" onclick="Settings.resetSave()">Сбросить сохранение</button>
       <button class="btn btn-primary" onclick="UI.showMainMenu()">Готово</button>
     </div>
+    <button class="btn" style="width:100%;margin-top:12px;" onclick="Multiplayer.open()">🌐 МУЛЬТИПЛЕЕР (ЭКСПЕРИМЕНТ)</button>
   </div>
 </div>
 
@@ -2270,16 +2276,30 @@ const Game = {
   _timers: [],
   clearTimers() { this._timers.forEach(t => clearTimeout(t)); this._timers = []; },
   startRaceFromUI() {
-    raceCfg.practice=false;
-    Save.trackId = document.getElementById('pr-track').value;
-    raceCfg.practice=Save.trackId==='test_park';if(raceCfg.practice)raceCfg.laps=999999;
-    Save.carId = document.getElementById('pr-car').value;
-    raceCfg.laps = parseInt(document.getElementById('pr-laps').value, 10) || 3;
-    raceCfg.diff = document.getElementById('pr-diff').value;
-    raceCfg.weather = document.getElementById('pr-weather').value;
-    Save.weather = raceCfg.weather;
-    persistSave();
-    this.launchRace();
+    try {
+      const trackSelect=document.getElementById('pr-track');
+      const carSelect=document.getElementById('pr-car');
+      const lapsSelect=document.getElementById('pr-laps');
+      const diffSelect=document.getElementById('pr-diff');
+      const weatherSelect=document.getElementById('pr-weather');
+      if(!trackSelect||!carSelect||!lapsSelect||!diffSelect||!weatherSelect) throw new Error('Не найдены настройки заезда. Закрой окно и нажми «Начать гонку» ещё раз.');
+      const selectedTrack=TRACKS.find(t=>t.id===trackSelect.value);
+      const selectedCar=CARS.find(c=>c.id===carSelect.value);
+      if(!selectedTrack) throw new Error('Выбранная трасса не найдена. Открой параметры заезда заново.');
+      if(!selectedCar||(!ownsCar(selectedCar.id)&&selectedCar.id!==Save.carId)) throw new Error('Этот автомобиль недоступен. Выбери свой автомобиль.');
+      raceCfg.practice=selectedTrack.id==='test_park';
+      Save.trackId=selectedTrack.id;
+      Save.carId=selectedCar.id;
+      raceCfg.laps=raceCfg.practice?999999:(Math.max(1,Math.min(5,parseInt(lapsSelect.value,10)||3)));
+      raceCfg.diff=['easy','medium','hard'].includes(diffSelect.value)?diffSelect.value:'medium';
+      raceCfg.weather=['clear','cloudy','rain'].includes(weatherSelect.value)?weatherSelect.value:'clear';
+      Save.weather=raceCfg.weather;
+      persistSave();
+      this.launchRace();
+    } catch(error) {
+      console.error('Apex Racing start error:',error);
+      toast(error?.message||'Не удалось запустить гонку. Попробуй ещё раз.');
+    }
   },
   startPractice(){raceCfg.practice=true;raceCfg.laps=999999;raceCfg.diff='easy';raceCfg.weather='clear';Save.trackId='test_park';persistSave();this.launchRace();},
   launchRace() {
