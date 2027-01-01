@@ -206,6 +206,7 @@
     <button class="btn" onclick="UI.openCars()">🚗 Выбрать автомобиль</button>
     <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
     <button class="btn" onclick="ApexFeatures.openShop()">🛒 Магазин улучшений</button>
+    <button id="admin-menu-button" class="btn btn-primary" style="display:none" onclick="ApexFeatures.openAdmin()">👑 Админ-панель</button>
     <button class="btn" onclick="TrackEditor.open()">🧩 Редактор трасс (эксперимент)</button>
     <button class="btn" onclick="UI.openSettings()">⚙️ Настройки</button>
     <button class="btn" onclick="UI.openControls()">🎮 Управление</button>
@@ -710,7 +711,7 @@ function getCarDef(id = Save.carId) {
 function updateCoinCounter() {
   const el=document.getElementById('coin-balance'); if(!el)return;
   const session=window.ApexSessionData;
-  const value=session && session.verified===true ? session.coins : (Number.isFinite(Number(Save.coins)) ? Number(Save.coins) : 0);
+  const value=session && session.verified===true && ['admin','owner'].includes(session.role) ? 'infinity' : (session && session.verified===true ? session.coins : (Number.isFinite(Number(Save.coins)) ? Number(Save.coins) : 0));
   el.textContent=value===null||value===undefined?'—':(value==='infinity'?'∞':Number(value).toLocaleString('ru-RU'));
 }
 function getTrackDef(id = Save.trackId) { return TRACKS.find(t => t.id === id) || TRACKS[0]; }
@@ -2565,7 +2566,7 @@ const Auth={
    document.getElementById('account-error').textContent='Не удалось восстановить вход. Сессия сохранена — проверь соединение и попробуй ещё раз.';
   }
  },
- enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';document.getElementById('coin-balance').textContent=Number(this.account.coins||0).toLocaleString('ru-RU');UI.showMainMenu();},
+ enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(this.account.role)?'inline-flex':'none';updateCoinCounter();UI.showMainMenu();},
  async logout(){if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
  isLoggedIn(){return !!this.account;}
 };
