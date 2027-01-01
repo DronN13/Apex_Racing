@@ -507,7 +507,7 @@
       <input id="s-account-car-number" type="number" min="0" max="999" step="1" inputmode="numeric" />
       <div id="s-car-number-status" class="account-error" aria-live="polite"></div>
       <button id="s-car-number-save" class="btn btn-primary" style="width:100%;" onclick="Settings.changeCarNumber()">ИЗМЕНИТЬ НОМЕР</button>
-      <div style="font-size:11px;color:var(--muted);margin-top:7px;">Целое число от 0 до 999. Номер 13 зарезервирован. Каждый номер может принадлежать только одному игроку.</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:7px;">Номер от 1 до 999; 13 зарезервирован. Номер 0 сбрасывает номер машины. Каждый установленный номер может принадлежать только одному игроку.</div>
     </div>
     <label class="field-label">Качество графики</label>
     <select id="s-quality" onchange="Settings.setQuality(this.value)">
