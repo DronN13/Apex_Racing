@@ -76,20 +76,66 @@
   const api=()=>window.ApexBackend||null;
   const shop=()=>{if(window.ApexShop)window.ApexShop.open();else if(typeof toast==='function')toast('Магазин загружается.');};
   const openEmotes=()=>{
-    const owned=['starter'];
-    const savedPack=window.ApexSessionData&&window.ApexSessionData.activeEmojiPack;
-    const available=savedPack&&packs[savedPack]?savedPack:'starter';
     const old=document.getElementById('af-emotes');if(old){old.remove();return;}
+    const inventory=window.ApexSessionData?.inventory||[];
+    const ownedPacks=Object.keys(packs).filter(k=>k==='starter'||inventory.includes(k));
+    let savedPack='starter';try{savedPack=localStorage.getItem('apex_active_emoji_pack')||'starter';}catch(_){}
+    let available=ownedPacks.includes(savedPack)?savedPack:'starter';
     const el=document.createElement('div');el.id='af-emotes';el.className='glass';
-    el.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>ЭМОЦИИ</b><span style="font-size:11px;color:#aab6c8">I — закрыть</span></div><div style="display:flex;flex-wrap:wrap;gap:7px">'+packs[available].map(e=>'<button class="btn af-emoji">'+e+'</button>').join('')+'</div><div style="font-size:10px;color:#94a3b8;margin-top:7px">Новые наборы — в магазине. Отправка эмоции в общий чат появится после подключения сервера.</div>';
     document.body.appendChild(el);
-    el.querySelectorAll('.af-emoji').forEach(b=>b.onclick=()=>{if(typeof toast==='function')toast('Эмоция: '+b.textContent);});
+    const render=()=>{
+      el.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>ЭМОЦИИ</b><button class="btn" id="af-emote-close" style="padding:4px 9px">✕</button></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px">'+ownedPacks.map(k=>'<button class="btn '+(k===available?'btn-active':'')+'" data-pack="'+k+'" style="font-size:11px;padding:6px 8px">'+({starter:'Старт',emoji_neon:'Neon',emoji_drift:'Drift',emoji_luxe:'Luxe',emoji_cute:'Cute',emoji_meme:'Chaos',emoji_champ:'Champion'}[k]||k)+'</button>').join('')+'</div><div style="display:flex;flex-wrap:wrap;gap:7px">'+packs[available].map(e=>'<button class="btn af-emoji">'+e+'</button>').join('')+'</div><button class="btn btn-primary" id="af-emote-shop" style="width:100%;margin-top:9px">🛒 МАГАЗИН НАБОРОВ ЭМОЦИЙ</button>';
+      el.querySelector('#af-emote-close').onclick=()=>el.remove();
+      el.querySelectorAll('[data-pack]').forEach(b=>b.onclick=()=>{available=b.dataset.pack;try{localStorage.setItem('apex_active_emoji_pack',available);}catch(_){}render();});
+      el.querySelectorAll('.af-emoji').forEach(b=>b.onclick=()=>{if(typeof toast==='function')toast('Эмоция: '+b.textContent);});
+      el.querySelector('#af-emote-shop').onclick=()=>{el.remove();if(window.ApexShop)window.ApexShop.open();};
+    };
+    render();
   };
   const admin=()=>{
     if(!window.ApexSessionData||!['admin','owner'].includes(window.ApexSessionData.role)||window.ApexSessionData.verified!==true)return;
-    panel('af-admin','АДМИН-ПАНЕЛЬ','<p>Роль администратора подтверждена сервером.</p><div class="af-grid"><div class="af-item">Игроки и профили</div><div class="af-item">Баны и модерация</div><div class="af-item">Управление серверами</div><div class="af-item">Публикация деталей и наклеек</div><div class="af-item" style="border-color:rgba(250,204,21,.55);background:rgba(120,83,9,.12)"><h3>🧪 ТЕСТОВЫЙ РЕЖИМ</h3><p>Войти как обычный игрок без прав администратора. Аккаунт существует только в памяти браузера и не создаётся на сервере.</p><button class="btn btn-primary" style="width:100%" onclick="ApexTestMode.start()">ЗАПУСТИТЬ ТЕСТ</button></div></div>');
+    panel('af-admin','АДМИН-ПАНЕЛЬ','<p>Роль администратора подтверждена сервером.</p><div class="af-grid"><div class="af-item"><h3>👥 Игроки и профили</h3><p>Список игроков, выдача монет и подарков.</p><button class="btn btn-primary" style="width:100%" onclick="ApexFeatures.openPlayers()">ОТКРЫТЬ ИГРОКОВ</button></div><div class="af-item">Баны и модерация</div><div class="af-item">Управление серверами</div><div class="af-item">Публикация деталей и наклеек</div><div class="af-item" style="border-color:rgba(250,204,21,.55);background:rgba(120,83,9,.12)"><h3>🧪 ТЕСТОВЫЙ РЕЖИМ</h3><p>Войти как обычный игрок без прав администратора. Аккаунт существует только в памяти браузера и не создаётся на сервере.</p><button class="btn btn-primary" style="width:100%" onclick="ApexTestMode.start()">ЗАПУСТИТЬ ТЕСТ</button></div></div>');
   };
-  window.ApexFeatures={openShop:shop,openEmotes,openAdmin:admin};
+  const adminRequest=async(action,payload={})=>{
+    const {data:{session}}=await apexSupabase.auth.getSession();
+    if(!session)throw new Error('Сначала войди в аккаунт.');
+    const res=await fetch(SUPABASE_URL+'/functions/v1/apex-admin',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...payload})});
+    const data=await res.json();if(!res.ok)throw new Error(data.error||'Ошибка админ-панели.');return data;
+  };
+  const openPlayers=async()=>{
+    if(!window.ApexSessionData||window.ApexSessionData.verified!==true||!['admin','owner'].includes(window.ApexSessionData.role)){if(typeof toast==='function')toast('Нет доступа.');return;}
+    const prev=document.getElementById('af-players-modal');if(prev)prev.remove();
+    const modal=document.createElement('div');modal.id='af-players-modal';modal.className='af-panel';
+    modal.innerHTML='<div class="glass af-card" style="max-width:900px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="font-racing">ИГРОКИ APEX</h2><button class="btn" id="af-players-close">✕</button></div><p style="color:#aab6c8;font-size:12px">Выбери игрока, затем отправь ему монеты или подарок из магазина.</p><input id="af-player-search" type="text" placeholder="Поиск игрока..." style="margin-bottom:10px"><div class="grid-2"><div><div id="af-player-list" style="display:grid;gap:7px;max-height:52vh;overflow:auto"></div></div><div class="glass" style="padding:14px"><div id="af-selected-player" style="font-weight:800;margin-bottom:12px">Выбери игрока слева</div><label class="field-label">Подарить монеты</label><input id="af-gift-amount" type="number" min="1" max="1000000000" step="1" placeholder="Например, 1000"><button class="btn btn-primary" id="af-gift-coins" style="width:100%;margin-top:8px">ОТПРАВИТЬ МОНЕТЫ</button><label class="field-label">Подарить набор / товар</label><select id="af-gift-item"><option value="emoji_neon">Neon Pulse</option><option value="emoji_drift">Drift Legends</option><option value="emoji_luxe">Midnight Luxe</option><option value="emoji_cute">Cute Garage</option><option value="emoji_meme">Chaos Mode</option><option value="emoji_champ">Champion Gold</option><option value="sticker_cyber">Cyber Circuit</option><option value="sticker_sakura">Sakura Drift</option><option value="sticker_royal">Royal Gold</option><option value="car_apex_sprint">Apex Sprint RS</option><option value="founder_omega_bundle">Founder Omega Bundle</option></select><button class="btn btn-primary" id="af-gift-item-btn" style="width:100%;margin-top:8px">ПОДАРИТЬ НАБОР</button><div id="af-gift-status" style="font-size:11px;color:#aab6c8;margin-top:10px"></div></div></div></div>';
+    document.body.append(modal);
+    modal.querySelector('#af-players-close').onclick=()=>modal.remove();
+    const list=modal.querySelector('#af-player-list'),search=modal.querySelector('#af-player-search'),selected=modal.querySelector('#af-selected-player'),status=modal.querySelector('#af-gift-status');
+    let players=[],target=null;
+    const render=()=>{
+      const q=search.value.trim().toLowerCase();list.innerHTML='';
+      players.filter(p=>p.username.toLowerCase().includes(q)).forEach(p=>{
+        if(p.id===Auth.account?.id)return;
+        const b=document.createElement('button');b.className='btn '+(target?.id===p.id?'btn-active':'');b.style.cssText='width:100%;justify-content:space-between;text-align:left';
+        const left=document.createElement('span');left.textContent=p.username+' · '+p.role;
+        const right=document.createElement('span');right.textContent=Number(p.coins).toLocaleString('ru-RU')+' 🪙';
+        b.append(left,right);b.onclick=()=>{target=p;selected.textContent=p.username+' · '+p.role+' · '+Number(p.coins).toLocaleString('ru-RU')+' монет';status.textContent='';render();};list.append(b);
+      });
+      if(!list.children.length)list.textContent='Игроки не найдены.';
+    };
+    search.oninput=render;
+    modal.querySelector('#af-gift-coins').onclick=async()=>{
+      if(!target){status.textContent='Сначала выбери игрока.';return;}
+      const amount=Number(modal.querySelector('#af-gift-amount').value);if(!Number.isSafeInteger(amount)||amount<1){status.textContent='Укажи сумму от 1 монеты.';return;}
+      try{const r=await adminRequest('gift_coins',{target_user_id:target.id,amount});target.coins=r.coins;selected.textContent=target.username+' · '+target.role+' · '+Number(r.coins).toLocaleString('ru-RU')+' монет';status.textContent='Начислено '+amount.toLocaleString('ru-RU')+' монет.';render();}catch(e){status.textContent=e.message;}
+    };
+    modal.querySelector('#af-gift-item-btn').onclick=async()=>{
+      if(!target){status.textContent='Сначала выбери игрока.';return;}
+      const item=modal.querySelector('#af-gift-item').value;
+      try{await adminRequest('gift_item',{target_user_id:target.id,item_id:item});status.textContent='Подарок отправлен игроку '+target.username+'.';}catch(e){status.textContent=e.message;}
+    };
+    try{const r=await adminRequest('players');players=r.players||[];render();}catch(e){status.textContent=e.message;list.textContent=e.message;}
+  };
+  window.ApexFeatures={openShop:shop,openEmotes,openAdmin:admin,openPlayers};
   window.addEventListener('keydown',e=>{
     if(e.repeat)return;
     if(e.code==='KeyI'&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){e.preventDefault();openEmotes();}
