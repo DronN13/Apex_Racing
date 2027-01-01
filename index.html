@@ -2245,7 +2245,7 @@ const Garage = {
     Save[k] = v; persistSave(); this.rebuild(); this.updateStats();
   },
   async openCustomization() {
-    try{if(window.ApexPrivateAssets)await ApexPrivateAssets.loadPublishedStickers();}catch(e){console.warn('Custom sticker list:',e);}
+    try{if(window.ApexPrivateAssets)await ApexPrivateAssets.loadPublishedStickers();if((Save.decals||[]).some(d=>String(d.id||'').startsWith('custom_')))this.rebuild();}catch(e){console.warn('Custom sticker list:',e);}
     const owned=new Set(window.ApexSessionData?.inventory||[]);
     const names={apex:'APEX Motorsport',turbo:'TURBO Drift',rally:'RALLY TEAM',lightning:'Молния',flames:'Пламя',carbon:'Карбон',warning:'WARNING',checkered:'Клетчатый флаг',neon:'Night Runner',shark:'Shark Attack',skull:'Skull Racing',cyber:'Cyber Circuit',retro:'Retro Racing',stealth:'Stealth Carbon',sakura:'Sakura Drift',arctic:'Arctic Storm',inferno:'Inferno Flames',military:'Urban Camo',royal:'Royal Gold',sponsor:'Pro Sponsor Pack'};
     const customNames=Object.fromEntries(Object.entries(window.ApexCustomDecals||{}).map(([id,a])=>[id,a.name||id]));Object.assign(names,customNames);
