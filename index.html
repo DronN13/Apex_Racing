@@ -1557,7 +1557,7 @@ const ApexControls = (() => {
   }
   function capture(action){window.__apexBindingAction=action;const b=document.querySelector('#apex-keybind-list button:focus');if(b)b.textContent='НАЖМИ КЛАВИШУ';toast('Нажми клавишу для действия «'+names[action]+'».');}
   function setBinding(action,code){if(!Object.prototype.hasOwnProperty.call(defaults,action))return; if(code==='KeyQ'||code==='KeyU'||code==='Escape'||code==='Tab')return;binds[action]=code;try{localStorage.setItem('apex_keybinds',JSON.stringify(binds));}catch(_){}render();toast(names[action]+': '+label(code));}
-  function isDown(action){return !!(window.keys && keys[binds[action]]);}
+  function isDown(action){return !!keys[binds[action]];}
   function matches(action,code){return binds[action]===code;}
   function setMobileMode(mode){mobileMode=mode==='tilt'?'tilt':'stick';try{localStorage.setItem('apex_mobile_mode',mobileMode);}catch(_){}render();toast(mobileMode==='tilt'?'Поворот наклоном':'Поворот стиком');}
   async function enableGyro(){
