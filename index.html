@@ -1252,7 +1252,9 @@ function buildTrack(trackDef) {
   const pts = trackDef.points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
   const segs = 260, width = trackDef.roadWidth;
-  const gGeo = new THREE.PlaneGeometry(1400, 1400, 72, 72);
+  const gGeo = trackDef.id==='test_park'
+    ? new THREE.PlaneGeometry(900,900)
+    : new THREE.PlaneGeometry(1400, 1400, 72, 72);
   gGeo.rotateX(-Math.PI/2);
   const gPos = gGeo.attributes.position;
   const denseSamples = [];
@@ -1277,272 +1279,59 @@ function buildTrack(trackDef) {
   }
   for (let i = 0; i < gPos.count; i++) {
     const gx = gPos.getX(i), gz = gPos.getZ(i);
-    gPos.setY(i, getTerrainY(gx, gz));
+    gPos.setY(i, trackDef.id==='test_park' ? -0.5 : getTerrainY(gx, gz));
   }
   gGeo.computeVertexNormals();
-  const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ map: createGrassTexture(trackDef.groundColor), roughness: 0.96 }));
-  ground.receiveShadow = true; worldGroup.add(ground);
-
-  const mtnMat = new THREE.MeshStandardMaterial({ color: trackDef.id === 'spa' ? 0x4b5d52 : trackDef.id === 'suzuka' ? 0x566875 : 0x3f5446, roughness: 0.95 });
-  const mtnSnowMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
-  const mtnCount = 26;
-  for (let i = 0; i < mtnCount; i++) {
-    const ang = (i / mtnCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-    const rad = 430 + Math.random() * 140;
-    const h = 65 + Math.random() * 95;
-    const r = 60 + Math.random() * 55;
-    const mtn = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mtnMat);
-    mtn.position.set(Math.cos(ang) * rad, h * 0.42 - 8, Math.sin(ang) * rad);
-    mtn.rotation.y = Math.random() * Math.PI;
-    worldGroup.add(mtn);
-    if (h > 115) {
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.34, h * 0.34, 7), mtnSnowMat);
-      cap.position.set(mtn.position.x, mtn.position.y + h * 0.33, mtn.position.z);
-      cap.rotation.y = mtn.rotation.y;
-      worldGroup.add(cap);
-    }
-  }
-  const roadVerts = [], roadUvs = [], roadIdx = [];
-  const slabLeftVerts=[],slabRightVerts=[],slabIdx=[];
-  const railLeftVerts = [], railRightVerts = [], railIdx = [];
-  const curbGeo = new THREE.BoxGeometry(1.0, 0.10, 4.6);
-  const concreteGeo = new THREE.BoxGeometry(2.25, 0.16, 5.8);
-  const curbBlkMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.65 });
-  const curbWhtMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
-  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 });
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.6 });
-  const postGeo = new THREE.BoxGeometry(0.22, 1.35, 0.22);
-  const railUvs = [];
-  const samples = [];
-  for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
-    const p = curve.getPointAt(t);
-    const tan = curve.getTangentAt(t).normalize();
-    const right = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0,1,0)).normalize();
-    samples.push({ t, p, tan, right });
-    const leftP = p.clone().addScaledVector(right, -width * 0.5);
-    const rightP = p.clone().addScaledVector(right, width * 0.5);
-    roadVerts.push(leftP.x, leftP.y + 0.08, leftP.z, rightP.x, rightP.y + 0.08, rightP.z);
-    roadUvs.push(0, i * 0.25, 1, i * 0.25);
-    for(const [side,arr] of [[-1,slabLeftVerts],[1,slabRightVerts]]){
-      const inner=p.clone().addScaledVector(right,side*(width*.5+.35));
-      const outer=p.clone().addScaledVector(right,side*(width*.5+3.5));
-      arr.push(inner.x,p.y-.035,inner.z,outer.x,p.y-.035,outer.z);
-    }
-    if(i<segs){const q=i*2;slabIdx.push(q,q+2,q+1,q+1,q+2,q+3);}
-    const rl = p.clone().addScaledVector(right, -(width * 0.5 + 1.5));
-    const rr = p.clone().addScaledVector(right, (width * 0.5 + 1.5));
-    railLeftVerts.push(rl.x, rl.y + 0.52, rl.z, rl.x, rl.y + 1.22, rl.z);
-    railRightVerts.push(rr.x, rr.y + 0.52, rr.z, rr.x, rr.y + 1.22, rr.z);
-    railUvs.push(i / segs, 0, i / segs, 1);
-    if (i < segs) {
-      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-      roadIdx.push(a, c, b, b, c, d);
-      railIdx.push(a, b, c, b, d, c);
-    }
-    if (i < segs && i % 2 === 0) {
-      const m = (i % 4 === 0) ? curbBlkMat : curbWhtMat;
-      for (const side of [-1,1]) {
-        const cm = new THREE.Mesh(curbGeo, m);
-        cm.position.copy(p).addScaledVector(right, side * (width * 0.5 + 0.52));
-        cm.position.y += 0.055; cm.lookAt(cm.position.clone().add(tan)); worldGroup.add(cm);
-      }
-    }
-    if (i < segs && i % 3 === 0) {
-      for (const s of [-1, 1]) {
-        const post = new THREE.Mesh(postGeo, postMat);
-        post.position.copy(p).addScaledVector(right, s * (width * 0.5 + 1.62)); post.position.y += 0.62;
-        post.castShadow = true;
-        worldGroup.add(post);
-      }
-    }
-  }
-  const roadGeo = new THREE.BufferGeometry();
-  roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadVerts, 3));
-  roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUvs, 2));
-  roadGeo.setIndex(roadIdx); roadGeo.computeVertexNormals();
-  const roadMesh = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.78, side: THREE.DoubleSide }));
-  roadMesh.receiveShadow = true; worldGroup.add(roadMesh);
-  const slabMat=new THREE.MeshStandardMaterial({color:0x858b91,roughness:.96,metalness:.02,side:THREE.DoubleSide});
-  [slabLeftVerts,slabRightVerts].forEach(vertices=>{
-    const geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-    geo.setIndex(slabIdx);geo.computeVertexNormals();
-    const slab=new THREE.Mesh(geo,slabMat);slab.receiveShadow=true;slab.castShadow=true;worldGroup.add(slab);
-  });
-  const railMat = new THREE.MeshStandardMaterial({ map: createGuardrailTexture(), metalness: 0.6, roughness: 0.38, side: THREE.DoubleSide });
-  [railLeftVerts, railRightVerts].forEach(verts => {
-    const rg = new THREE.BufferGeometry();
-    rg.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    rg.setAttribute('uv', new THREE.Float32BufferAttribute(railUvs, 2));
-    rg.setIndex(railIdx); rg.computeVertexNormals();
-    const rm = new THREE.Mesh(rg, railMat); rm.castShadow = true; rm.receiveShadow = true; worldGroup.add(rm);
-  });
-
-  // Visible CHECKPOINT mini-gantries around the track
-  const cpMat = new THREE.MeshBasicMaterial({ map: createBannerTexture('CHECKPOINT', '#0284c7') });
-  const cpPillarMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.4 });
-  const cpIndices = [
-    Math.floor(segs * 0.125), Math.floor(segs * 0.25), Math.floor(segs * 0.375),
-    Math.floor(segs * 0.5),   Math.floor(segs * 0.625), Math.floor(segs * 0.75),
-    Math.floor(segs * 0.875)
-  ];
-  const checkpoints = [];
-  cpIndices.forEach((ci) => {
-    const cs = samples[ci];
-    const cpG = new THREE.Group(); cpG.position.copy(cs.p); cpG.lookAt(cs.p.clone().add(cs.tan));
-    for (const s of [-1, 1]) {
-      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), cpPillarMat);
-      pil.position.set(s * (width * 0.5 + 1.5), 3.1, 0); pil.castShadow = true; cpG.add(pil);
-    }
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(width + 3.6, 1.35, 0.6), cpMat);
-    bar.position.set(0, 5.9, 0); bar.castShadow = true; cpG.add(bar);
-    worldGroup.add(cpG);
-    checkpoints.push(cs);
-  });
-  const dirtMat = new THREE.MeshStandardMaterial({ color: 0x6b5842, roughness: 1.0, transparent: true, opacity: 0.78 });
-  for (let i = 4; i < segs; i += 7) {
-    const sm = samples[i];
-    const side = Math.random() > 0.5 ? 1 : -1;
-    const patch = new THREE.Mesh(new THREE.CircleGeometry(1.4 + Math.random()*1.8, 9), dirtMat);
-    patch.rotation.x = -Math.PI/2;
-    patch.position.copy(sm.p).addScaledVector(sm.right, side * (width * 0.5 + 1.8));
-    patch.position.y += 0.03;
-    worldGroup.add(patch);
-  }
-
-  const skirtMat = new THREE.MeshStandardMaterial({ color: 0x4b5543, roughness: 1.0, side: THREE.DoubleSide });
-  const skVerts = [], skIdx = [];
-  for (let i = 0; i <= segs; i++) {
-    const sm = samples[i];
-    const lp = sm.p.clone().addScaledVector(sm.right, -(width * 0.5 + 1.2));
-    const rp = sm.p.clone().addScaledVector(sm.right,  (width * 0.5 + 1.2));
-    skVerts.push(lp.x, lp.y + 0.02, lp.z, lp.x, lp.y - 8, lp.z);
-    skVerts.push(rp.x, rp.y + 0.02, rp.z, rp.x, rp.y - 8, rp.z);
-    if (i < segs) {
-      const a = i * 4, b = a + 1, c = a + 4, d = a + 5;
-      skIdx.push(a, c, b, b, c, d);
-      const e = a + 2, f = a + 3, g = a + 6, h = a + 7;
-      skIdx.push(e, f, g, f, h, g);
-    }
-  }
-  const skGeo = new THREE.BufferGeometry();
-  skGeo.setAttribute('position', new THREE.Float32BufferAttribute(skVerts, 3));
-  skGeo.setIndex(skIdx); skGeo.computeVertexNormals();
-  worldGroup.add(new THREE.Mesh(skGeo, skirtMat));
-
-  const s0 = samples[0];
-  const sfDecal = new THREE.Mesh(new THREE.PlaneGeometry(width, 5.2), new THREE.MeshBasicMaterial({ map: createStartFinishTexture('START / FINISH') }));
-  sfDecal.rotation.x = -Math.PI/2;
-  sfDecal.position.copy(s0.p); sfDecal.position.y += 0.08;
-  sfDecal.rotation.z = Math.atan2(s0.tan.x, s0.tan.z);
-  worldGroup.add(sfDecal);
-
-  const gantry = new THREE.Group(); gantry.position.copy(s0.p); gantry.lookAt(s0.p.clone().add(s0.tan));
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 });
-  const startBannerMat = new THREE.MeshBasicMaterial({ map: createBannerTexture('START / FINISH', '#dc2626') });
-  for (const s of [-1, 1]) {
-    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.1, 8.8, 1.1), pillarMat);
-    pil.position.set(s * (width * 0.5 + 1.8), 4.4, 0); pil.castShadow = true; gantry.add(pil);
-  }
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(width + 4.8, 2.0, 1.0), startBannerMat);
-  bar.position.set(0, 8.3, 0); bar.castShadow = true; gantry.add(bar); worldGroup.add(gantry);
-
-  const standMat = new THREE.MeshStandardMaterial({ color: 0x3f4c5e, roughness: 0.78 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
-  const crowdColors = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf97316, 0xf8fafc, 0xa855f7];
-  const headGeo = new THREE.SphereGeometry(0.18, 6, 6);
-  const bodyGeo = new THREE.CylinderGeometry(0.16, 0.22, 0.55, 6);
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.8 });
-
-  for (const side of [-1, 1]) {
-    const sg = new THREE.Group();
-    sg.position.copy(s0.p).addScaledVector(s0.right, side * (width * 0.5 + 13)).addScaledVector(s0.tan, 12);
-    sg.lookAt(sg.position.clone().add(s0.tan));
-
-    for (let row = 0; row < 4; row++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1 + row * 1.1, 38), standMat);
-      step.position.set(side * (row * 2.1 - 3.0), (1.1 + row * 1.1) * 0.5 - 0.5, 0);
-      step.castShadow = true; step.receiveShadow = true;
-      sg.add(step);
-
-      const fanCount = 16;
-      for (let f = 0; f < fanCount; f++) {
-        if (Math.random() < 0.22) continue;
-        const z = -16.5 + f * 2.2 + (Math.random() - 0.5) * 0.5;
-        const x = step.position.x + (Math.random() - 0.5) * 0.4;
-        const y = (1.1 + row * 1.1) - 0.5;
-        const shirt = new THREE.MeshStandardMaterial({ color: crowdColors[Math.floor(Math.random()*crowdColors.length)], roughness: 0.85 });
-        const torso = new THREE.Mesh(bodyGeo, shirt);
-        torso.position.set(x, y + 0.28, z);
-        const head = new THREE.Mesh(headGeo, skinMat);
-        head.position.set(x, y + 0.72, z);
-        sg.add(torso, head);
-      }
-    }
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.7, 40), roofMat);
-    roof.position.set(side * 0.4, 7.6, 0);
-    roof.castShadow = true; sg.add(roof);
-    worldGroup.add(sg);
-  }
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
-  const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1e5225, roughness: 0.85 });
-  const trunkGeo = new THREE.CylinderGeometry(0.4, 0.55, 4.2, 6);
-  const foliageGeo = new THREE.ConeGeometry(2.8, 7.5, 7);
-  const colliders = [];
-  for (let i = 0; i < segs; i += 3) {
-    const sm = samples[i];
-    for (const s of [-1, 1]) {
-      if (Math.random() > 0.65 * trackDef.treeDensity) continue;
-      const dist = width * 0.5 + 7 + Math.random() * 24;
-      const pos = sm.p.clone().addScaledVector(sm.right, s * dist);
-      const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 2.1; trunk.castShadow = true;
-      const top = new THREE.Mesh(foliageGeo, foliageMat); top.position.y = 6.2; top.castShadow = true;
-      const treeY = getTerrainY(pos.x, pos.z);
-      tree.add(trunk, top); tree.position.set(pos.x, treeY - 0.25, pos.z); worldGroup.add(tree);
-      colliders.push({ x: pos.x, z: pos.z, r: 1.4 });
-    }
-  }
-  const jumpPads=[];
-  const jumpRamps=[];
-  const structures=[];
+  let groundTexture;
   if(trackDef.id==='test_park'){
-    [34,88,150,210].forEach((idx,n)=>{
-      const sm=samples[idx],group=new THREE.Group();group.position.copy(sm.p);group.lookAt(sm.p.clone().add(sm.tan));
-      group.userData.practiceStructure=true;
-      const rampMat=new THREE.MeshStandardMaterial({color:n%2?0xf97316:0x64748b,metalness:.18,roughness:.82});
-      const ramp=new THREE.Mesh(new THREE.BoxGeometry(15,1.1,15),rampMat);
-      ramp.position.set(0,.45,0);ramp.rotation.x=-0.24;ramp.castShadow=true;ramp.receiveShadow=true;group.add(ramp);
-      const sideMat=new THREE.MeshStandardMaterial({color:0x475569,roughness:.9});
+    // Flat stunt arena: broad tiled floor, three clean launch ramps and one proper vertical loop.
+    const rampMat=new THREE.MeshStandardMaterial({color:0xf97316,metalness:.12,roughness:.72});
+    const rampTopMat=new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:.78});
+    const railMat=new THREE.MeshStandardMaterial({color:0x475569,metalness:.22,roughness:.65});
+    const rampSpots=[
+      {x:-48,z:-22,yaw:0,power:.62},
+      {x:10,z:-55,yaw:Math.PI*.5,power:.72},
+      {x:62,z:18,yaw:Math.PI,power:.66}
+    ];
+    rampSpots.forEach((spot,index)=>{
+      const group=new THREE.Group();group.position.set(spot.x,-.45,spot.z);group.rotation.y=spot.yaw;group.userData.practiceStructure=true;
+      const base=new THREE.Mesh(new THREE.BoxGeometry(15,1.0,25),rampMat);
+      base.position.set(0,1.15,0);base.rotation.x=-.20;base.castShadow=true;base.receiveShadow=true;group.add(base);
+      const deck=new THREE.Mesh(new THREE.BoxGeometry(14.7,.16,24.5),rampTopMat);
+      deck.position.set(0,1.72,-.05);deck.rotation.x=-.20;deck.receiveShadow=true;group.add(deck);
       for(const side of [-1,1]){
-        const wall=new THREE.Mesh(new THREE.BoxGeometry(.65,1.8,15),sideMat);
-        wall.position.set(side*7.7,.85,0);wall.castShadow=true;group.add(wall);
+        const rail=new THREE.Mesh(new THREE.BoxGeometry(.45,1.15,24.5),railMat);
+        rail.position.set(side*7.35,1.95,0);rail.rotation.x=-.20;rail.castShadow=true;group.add(rail);
       }
       worldGroup.add(group);
-      const trigger=sm.p.clone().addScaledVector(sm.tan,5);
-      jumpRamps.push({x:trigger.x,z:trigger.z,r:7.5,power:0.48});
-      structures.push({x:sm.p.x,z:sm.p.z,type:'ramp'});
+      const direction=new THREE.Vector3(Math.sin(spot.yaw),0,Math.cos(spot.yaw));
+      const trigger=new THREE.Vector3(spot.x,-.5,spot.z).addScaledVector(direction,8);
+      jumpRamps.push({x:trigger.x,z:trigger.z,r:8.5,power:spot.power,launchPitch:.22});
+      structures.push({x:spot.x,z:spot.z,type:'ramp'});
     });
+
+    // A real vertical circular stunt loop (not a flat hoop on two posts).
+    const loopGroup=new THREE.Group();loopGroup.position.set(-2,12.2,55);loopGroup.userData.practiceStructure=true;
+    const loopRoad=new THREE.Mesh(
+      new THREE.TorusGeometry(10.8,3.15,20,112),
+      new THREE.MeshStandardMaterial({color:0x64748b,metalness:.18,roughness:.7,side:THREE.DoubleSide})
+    );
+    loopRoad.castShadow=true;loopRoad.receiveShadow=true;loopGroup.add(loopRoad);
+    const loopStripe=new THREE.Mesh(
+      new THREE.TorusGeometry(10.8,3.18,12,112),
+      new THREE.MeshStandardMaterial({color:0xf97316,metalness:.08,roughness:.75,wireframe:true})
+    );
+    loopGroup.add(loopStripe);
+    const supportMat=new THREE.MeshStandardMaterial({color:0x334155,metalness:.3,roughness:.7});
+    for(const side of [-1,1]){
+      const support=new THREE.Mesh(new THREE.BoxGeometry(1.2,24,1.2),supportMat);
+      support.position.set(side*12.2,-1.2,0);support.castShadow=true;loopGroup.add(support);
+    }
+    worldGroup.add(loopGroup);structures.push({x:-2,z:55,type:'loop'});
     const coneMat=new THREE.MeshStandardMaterial({color:0xf97316,roughness:.65});
-    for(let i=0;i<24;i++){
-      const sm=samples[18+i*9];const side=i%2?1:-1;
-      const cone=new THREE.Mesh(new THREE.ConeGeometry(.65,1.6,8),coneMat);
-      cone.position.copy(sm.p).addScaledVector(sm.right,side*(width*.5-3));cone.position.y+=.85;cone.userData.practiceStructure=true;worldGroup.add(cone);
-    }
-    for(let i=0;i<8;i++){
-      const sm=samples[12+i*28];const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.8,.8,1.7,12),new THREE.MeshStandardMaterial({color:0xfacc15,roughness:.7}));
-      barrel.position.copy(sm.p).addScaledVector(sm.right,(i%2?1:-1)*(width*.5-5));barrel.position.y+=.9;barrel.userData.practiceStructure=true;worldGroup.add(barrel);
-      colliders.push({x:barrel.position.x,z:barrel.position.z,r:1.0});
-    }
-    for(let i=0;i<3;i++){
-      const hoopGroup=new THREE.Group();hoopGroup.position.set(-70+i*70,0,-25+(i%2)*65);
-      const hoop=new THREE.Mesh(new THREE.TorusGeometry(10,1.15,14,48),new THREE.MeshStandardMaterial({color:0xf97316,metalness:.28,roughness:.55}));
-      hoop.rotation.y=Math.PI/2;hoop.position.y=10.5;hoop.castShadow=true;hoopGroup.add(hoop);
-      const supportMat=new THREE.MeshStandardMaterial({color:0x475569,roughness:.8});
-      for(const side of [-1,1]){const support=new THREE.Mesh(new THREE.BoxGeometry(1.4,10,1.4),supportMat);support.position.set(side*10,5.1,0);hoopGroup.add(support);}
-      hoopGroup.userData.practiceStructure=true;worldGroup.add(hoopGroup);
-      structures.push({x:hoopGroup.position.x,z:hoopGroup.position.z,type:'loop'});
+    for(let i=0;i<20;i++){
+      const a=i/20*Math.PI*2,cone=new THREE.Mesh(new THREE.ConeGeometry(.55,1.35,8),coneMat);
+      cone.position.set(Math.cos(a)*42,.2,Math.sin(a)*42);cone.userData.practiceStructure=true;worldGroup.add(cone);
     }
   }
   if(trackDef.id==='monaco_city'){
@@ -1599,7 +1388,7 @@ function createPlayerEntity() {
   scene.add(mesh.root);
   const username=window.ApexSessionData?.username||Auth.account?.username||'Вы';
   const nameTag=createRacerNameTag(username,'#fbbf24');scene.add(nameTag);
-  playerCar = { mesh, nameTag, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), speed: 0, steer: 0, wheelSpin: 0, pitch: 0, roll: 0, boost: 1.0, jumpVelocity:0, jumpCooldown:0, gear: 1, rpm: 0.15, lap: 1, totalProgress: 0, lastT: 0 };
+  playerCar = { mesh, nameTag, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), speed: 0, steer: 0, wheelSpin: 0, pitch: 0, roll: 0, airRollRate:0, airPitchRate:0, wasAirborne:false, boost: 1.0, jumpVelocity:0, jumpCooldown:0, gear: 1, rpm: 0.15, lap: 1, totalProgress: 0, lastT: 0 };
   setRacerNameTagPosition(nameTag,playerCar.pos);
 }
 function createAIEntities() {
@@ -1772,16 +1561,41 @@ function updatePlayerPhysics(dt) {
   if(activeTrack.jumpRamps?.length&&playerCar.jumpCooldown<=0&&Math.abs(fwdSpeed)>7){
     const ramp=activeTrack.jumpRamps.find(p=>{const dx=playerCar.pos.x-p.x,dz=playerCar.pos.z-p.z;return dx*dx+dz*dz<p.r*p.r;});
     if(ramp){
+      const lateralLaunch=playerCar.vel.dot(cl.sample.right);
+      // Take-off imbalance is deterministic: speed, steering and sideways velocity decide the rotation.
       playerCar.jumpVelocity=Math.max(4,Math.abs(fwdSpeed)*ramp.power);
+      playerCar.airRollRate=THREE.MathUtils.clamp(playerCar.steer*1.25+lateralLaunch*.075,-2.7,2.7);
+      playerCar.airPitchRate=THREE.MathUtils.clamp((ramp.launchPitch||.16)+Math.abs(fwdSpeed)*.004,-.15,.85);
+      playerCar.wasAirborne=true;
       playerCar.jumpCooldown=1.25;
     }
   }
   const groundY=cl.sample.p.y;
-  if(playerCar.jumpVelocity!==0||playerCar.pos.y>groundY+.12){
+  const airborne=playerCar.jumpVelocity!==0||playerCar.pos.y>groundY+.12;
+  if(airborne){
     playerCar.pos.y+=playerCar.jumpVelocity*dt;
     playerCar.jumpVelocity-=26*dt;
-    if(playerCar.pos.y<=groundY){playerCar.pos.y=groundY;playerCar.jumpVelocity=0;}
-  }else playerCar.pos.y += (groundY-playerCar.pos.y)*Math.min(1,dt*16);
+    // Mid-air steering changes attitude gradually; there is no random coin-flip rollover.
+    playerCar.airRollRate+=playerCar.steer*1.05*dt;
+    playerCar.airRollRate*=Math.max(0,1-.12*dt);
+    playerCar.airPitchRate*=Math.max(0,1-.16*dt);
+    playerCar.roll+=playerCar.airRollRate*dt;
+    playerCar.pitch+=playerCar.airPitchRate*dt;
+    if(playerCar.pos.y<=groundY){
+      playerCar.pos.y=groundY;playerCar.jumpVelocity=0;
+      const hardLanding=Math.abs(playerCar.airRollRate)+Math.abs(latSpeed)*.08;
+      if(hardLanding>.85){playerCar.roll=THREE.MathUtils.clamp(playerCar.roll,-2.15,2.15);playerCar.vel.multiplyScalar(.78);Sound.crash(Math.min(1,hardLanding/2.8));}
+      else {playerCar.roll*=.72;playerCar.pitch*=.65;}
+      playerCar.airRollRate=0;playerCar.airPitchRate=0;playerCar.wasAirborne=false;
+    }
+  }else{
+    playerCar.pos.y+=(groundY-playerCar.pos.y)*Math.min(1,dt*16);
+    if(!playerCar.wasAirborne){
+      const recovery=Math.min(1,dt*(Math.abs(playerCar.roll)>1.15?0.22:1.8));
+      playerCar.roll+=(0-playerCar.roll)*recovery;
+      playerCar.pitch+=(0-playerCar.pitch)*Math.min(1,dt*1.6);
+    }
+  }
   for (const col of activeTrack.colliders) {
     const dx = playerCar.pos.x - col.x, dz = playerCar.pos.z - col.z;
     const minDist = col.r + 1.25;
@@ -2956,7 +2770,7 @@ window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (ApexControls.matches('camera',e.code) && (Mode === 'racing' || Mode === 'countdown')) { cameraMode = (cameraMode + 1) % 4; toast('Камера: ' + CAM_NAMES[cameraMode]); }
   if (e.code==='KeyR' && raceCfg.practice && Mode==='racing' && playerCar) {
-    playerCar.pitch=0;playerCar.roll=0;playerCar.jumpVelocity=0;
+    playerCar.pitch=0;playerCar.roll=0;playerCar.jumpVelocity=0;playerCar.airRollRate=0;playerCar.airPitchRate=0;playerCar.wasAirborne=false;
     playerCar.mesh.bodyGroup.rotation.set(0,0,0);
     toast('Автомобиль выровнен');
   } else if (ApexControls.matches('reset',e.code) && Mode === 'racing') resetPlayerToTrack();
