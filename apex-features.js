@@ -74,16 +74,7 @@
   });
   const panel=(id,title,body)=>{root.innerHTML='<div class="af-panel" id="'+id+'"><div class="glass af-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px"><h2 class="font-racing" style="margin:0">'+title+'</h2><button class="btn" data-close>✕</button></div>'+body+'</div></div>';root.querySelector('[data-close]').onclick=()=>root.innerHTML='';};
   const api=()=>window.ApexBackend||null;
-  const shop=()=>{
-    const cats=['Все','Двигатели','Турбонаддув','Аэродинамика','Паки эмодзи','Наклейки и ливреи','Фоны','Суперлимитированные наборы'];
-    panel('af-shop','МАГАЗИН APEX RACING','<p style="color:#aab6c8;font-size:13px">Улучшения и косметика. Покупки будут зачисляться на аккаунт после проверки сервером.</p><div id="af-cats" style="display:flex;gap:7px;flex-wrap:wrap;margin:12px 0"></div><div id="af-products" class="af-grid"></div><p style="font-size:11px;color:#94a3b8;margin-top:14px">Покупки пока отключены: сервер магазина ещё не подключён. Локально монеты и предметы не выдаются.</p>');
-    const catsEl=root.querySelector('#af-cats'), products=root.querySelector('#af-products');
-    let active='Все';
-    const draw=()=>{catsEl.innerHTML=cats.map(c=>'<button class="btn '+(active===c?'btn-active':'')+'" data-cat="'+c+'">'+c+'</button>').join('');
-      products.innerHTML=catalog.filter(x=>active==='Все'||x.cat===active).map(x=>'<article class="af-item"><div style="font-size:30px">'+x.icon+'</div><h3>'+x.name+'</h3><p>'+x.desc+'</p><div class="af-price">'+x.price.toLocaleString('ru-RU')+' монет</div><button class="btn" style="width:100%" disabled title="Требуется сервер магазина">Купить — скоро</button></article>').join('');
-      catsEl.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{active=b.dataset.cat;draw();});
-    }; draw();
-  };
+  const shop=()=>{if(window.ApexShop)window.ApexShop.open();else if(typeof toast==='function')toast('Магазин загружается.');};
   const openEmotes=()=>{
     const owned=['starter'];
     const savedPack=window.ApexSessionData&&window.ApexSessionData.activeEmojiPack;
