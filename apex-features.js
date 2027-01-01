@@ -219,7 +219,6 @@
   window.ApexFeatures={openShop:shop,openEmotes,openAdmin:admin,openPlayers,openAssets};
   window.addEventListener('keydown',e=>{
     if(e.repeat)return;
-    if(e.code==='KeyI'&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){e.preventDefault();openEmotes();}
     if(e.code==='KeyQ'&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){admin();}
   });
   const updateTouch=()=>{touch.classList.remove('af-racing');};
