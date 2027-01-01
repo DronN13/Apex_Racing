@@ -2673,8 +2673,15 @@ window.ApexTestMode={
   Save.coins=0;Save.raceNumber='0';
   const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display='none';
   document.getElementById('account-chip-name').textContent='👤 Test_Racer · ТЕСТ';
-  const banner=document.getElementById('apex-test-banner');if(banner)banner.classList.remove('hidden');
+  let banner=document.getElementById('apex-test-banner');
+  if(!banner){
+   banner=document.createElement('div');banner.id='apex-test-banner';
+   banner.innerHTML='🧪 ТЕСТОВЫЙ ИГРОК · ЛОКАЛЬНЫЙ · БЕЗ СОХРАНЕНИЯ <button class="btn" style="padding:6px 10px;font-size:11px;margin-left:10px" onclick="ApexTestMode.stop()">ВЫЙТИ ИЗ ТЕСТА</button>';
+   document.body.appendChild(banner);
+  }
+  banner.classList.remove('hidden');banner.style.setProperty('display','flex','important');banner.style.cssText+=';position:fixed!important;top:12px!important;left:50%!important;transform:translateX(-50%)!important;z-index:99999!important;padding:9px 14px!important;border:1px solid rgba(250,204,21,.75)!important;border-radius:12px!important;background:rgba(45,32,5,.97)!important;color:#fff!important;box-shadow:0 8px 28px rgba(0,0,0,.55)!important;font-size:12px!important;font-weight:800!important;align-items:center!important;gap:12px!important;white-space:nowrap!important;';
   createPlayerEntity();updateCoinCounter();UI.showMainMenu();
+  banner.classList.remove('hidden');banner.style.setProperty('display','flex','important');
   toast('Локальный тестовый аккаунт создан. Данные не сохраняются на сервер.');
  },
  stop(){
@@ -2683,7 +2690,7 @@ window.ApexTestMode={
   Auth.account=this.originalAccount;window.ApexSessionData=this.originalSession;
   if(this.originalSave){Object.keys(Save).forEach(k=>delete Save[k]);Object.assign(Save,this.originalSave);}
   this.originalAccount=null;this.originalSession=null;this.originalSave=null;
-  const banner=document.getElementById('apex-test-banner');if(banner)banner.classList.add('hidden');
+  const banner=document.getElementById('apex-test-banner');if(banner){banner.classList.add('hidden');banner.style.removeProperty('display');}
   const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(Auth.account?.role)?'inline-flex':'none';
   document.getElementById('account-chip-name').textContent='👤 '+(Auth.account?.username||'Игрок');
   createPlayerEntity();updateCoinCounter();UI.showMainMenu();
