@@ -2057,7 +2057,9 @@ const Garage = {
     createPlayerEntity(); playerCar.pos.set(0, 0, 0);
     playerCar.mesh.root.position.set(0, 0, 0); playerCar.mesh.root.rotation.y = 0;
     const session = window.ApexSessionData;
-    const isAdmin = !!(session && session.verified === true && session.role === 'admin');
+    const isAdmin = !!(session && session.verified === true && ['admin','owner'].includes(session.role));
+    const editorTab=document.querySelector('[data-gtab="editor"]');if(editorTab)editorTab.style.display=isAdmin?'':'none';
+    if(!isAdmin&&document.getElementById('gtab-editor'))document.getElementById('gtab-editor').classList.add('hidden');
     const adminColorControl = document.getElementById('g-admin-map-color');
     if (adminColorControl) adminColorControl.style.display = isAdmin ? 'block' : 'none';
     if (isAdmin && !Save.mapMarkerColor) Save.mapMarkerColor = '#22c55e';
@@ -2488,6 +2490,7 @@ const UI = {
   },
   openGarage() { this.showOverlay('garage-ui'); Garage.open(); },
   setGarageTab(tab, btn) {
+    if(tab==='editor'&&!(window.ApexSessionData?.verified===true&&['admin','owner'].includes(window.ApexSessionData.role))){toast('3D-редактор доступен только администраторам.');return;}
     ['engine','aero','style','chassis','editor'].forEach(t => document.getElementById('gtab-'+t).classList.toggle('hidden', t !== tab));
     document.querySelectorAll('[data-gtab]').forEach(el => el.classList.remove('btn-active'));
     btn.classList.add('btn-active');
