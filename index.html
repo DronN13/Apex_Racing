@@ -1,0 +1,2427 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Apex Racing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+<style>
+  :root {
+    --accent: #ef4444;
+    --accent2: #f97316;
+    --bg-glass: rgba(10, 14, 22, 0.78);
+    --border-glass: rgba(255, 255, 255, 0.14);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #05070b; color: var(--text);
+    font-family: 'Inter', sans-serif;
+  }
+  #game-canvas {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+  }
+  .font-racing { font-family: 'Orbitron', 'Inter', sans-serif; }
+  .glass {
+    background: var(--bg-glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border-glass);
+    border-radius: 16px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+  }
+  .btn {
+    cursor: pointer; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.08); color: #fff;
+    padding: 12px 18px; border-radius: 12px; font-weight: 700; font-size: 14px;
+    transition: transform .15s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn:hover { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.35); transform: translateY(-1px); }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    background: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
+    border-color: rgba(255,255,255,0.28);
+    box-shadow: 0 8px 24px rgba(239,68,68,0.38);
+  }
+  .btn-primary:hover {
+    background: linear-gradient(135deg, #f87171 0%, #fb923c 100%);
+    box-shadow: 0 10px 28px rgba(239,68,68,0.52);
+  }
+  .btn-active {
+    background: rgba(239,68,68,0.26) !important;
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 1px rgba(239,68,68,0.4);
+  }
+  .overlay {
+    position: fixed; inset: 0; z-index: 20; pointer-events: none;
+    display: flex; flex-direction: column;
+  }
+  .overlay.active { pointer-events: auto; }
+  .hidden { display: none !important; }
+
+  #main-menu {
+    background: linear-gradient(90deg, rgba(4,6,12,0.88) 0%, rgba(4,6,12,0.45) 48%, rgba(4,6,12,0.1) 100%);
+    padding: 36px 42px;
+    justify-content: space-between;
+  }
+  .menu-nav { display: flex; flex-direction: column; gap: 10px; width: 320px; max-width: 90vw; }
+  .menu-nav .btn { justify-content: flex-start; padding: 14px 20px; font-size: 15px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .modal-wrap {
+    align-items: center; justify-content: center;
+    background: rgba(4,6,12,0.68); backdrop-filter: blur(8px); padding: 20px;
+  }
+  .modal-card { width: 100%; max-width: 980px; max-height: 90vh; overflow-y: auto; padding: 24px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+  @media (max-width: 768px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    #main-menu { padding: 20px; }
+  }
+
+  #garage-ui {
+    flex-direction: row; justify-content: space-between; align-items: stretch; padding: 18px;
+  }
+  .garage-panel {
+    width: 370px; max-width: 92vw; max-height: calc(100vh - 36px); overflow-y: auto; padding: 18px;
+    pointer-events: auto;
+  }
+  .garage-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .garage-tabs .btn { padding: 8px 10px; font-size: 12px; }
+  .stat-row { margin-bottom: 8px; }
+  .stat-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .stat-bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .stat-fill { height: 100%; background: linear-gradient(90deg, #ef4444, #f97316); border-radius: 99px; transition: width .25s ease; }
+
+  #hud { padding: 18px; justify-content: space-between; }
+  .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .hud-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .hud-chip { padding: 10px 16px; border-radius: 14px; }
+  .speed-num { font-size: 54px; line-height: 1; font-weight: 900; letter-spacing: -0.02em; }
+  .rpm-bar { width: 220px; height: 10px; border-radius: 99px; background: rgba(255,255,255,0.15); overflow: hidden; margin-top: 8px; }
+  .rpm-fill { height: 100%; width: 10%; background: linear-gradient(90deg, #22c55e, #eab308, #ef4444); transition: width 0.05s linear; }
+  #minimap-canvas { width: 190px; height: 190px; border-radius: 12px; display: block; background:#0b1419; }
+
+  #start-lights {
+    position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 25;
+    display: flex; gap: 14px; padding: 16px 24px;
+  }
+  .light-bulb {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #1e293b; border: 2px solid rgba(255,255,255,0.2);
+    box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+    transition: background .15s, box-shadow .15s;
+  }
+  .light-red { background: #ef4444 !important; box-shadow: 0 0 28px #ef4444 !important; }
+  .light-yellow { background: #facc15 !important; box-shadow: 0 0 28px #facc15 !important; }
+  .light-green { background: #22c55e !important; box-shadow: 0 0 28px #22c55e !important; }
+
+  select, input[type="text"], input[type="range"] {
+    width: 100%; padding: 9px 12px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(15,23,42,0.85); color: #fff;
+    font-family: inherit; font-size: 13px;
+  }
+  input[type="text"] { text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+  label.field-label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+  .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch {
+    width: 30px; height: 30px; border-radius: 8px; cursor: pointer;
+    border: 2px solid rgba(255,255,255,0.25); transition: transform .12s;
+  }
+  .swatch:hover { transform: scale(1.1); }
+  .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px #ef4444; }
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    z-index: 60; padding: 10px 20px; border-radius: 99px; font-weight: 700; font-size: 13px;
+    background: rgba(15,23,42,0.92); border: 1px solid rgba(239,68,68,0.55);
+    pointer-events: none; transition: opacity .25s;
+  }
+
+  #account-screen {
+    position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center;
+    padding: 20px; background: radial-gradient(circle at 50% 20%, rgba(30,58,90,.72), rgba(2,6,23,.97) 65%);
+  }
+  #account-screen.hidden { display: none; }
+  .account-card { width: min(440px, 100%); padding: 28px; border-radius: 20px; }
+  .account-card input { text-transform: none; letter-spacing: normal; font-weight: 500; }
+  .account-error { min-height: 20px; color: #fca5a5; font-size: 12px; margin-top: 10px; }
+  .account-switch { border: 0; background: transparent; color: #93c5fd; cursor: pointer; font: inherit; padding: 8px; }
+  #account-chip { position: fixed; z-index: 40; top: 14px; right: 16px; display: none; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(15,23,42,.86); border: 1px solid rgba(255,255,255,.14); font-size: 12px; }
+  #account-chip button { border: 0; background: transparent; color: #fca5a5; cursor: pointer; font: inherit; }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<div id="wrong-way-banner" class="hidden" style="position:fixed; top:14%; left:50%; transform:translateX(-50%); z-index:26; padding:12px 30px; border-radius:14px; background:rgba(185,28,28,0.92); border:2px solid #fca5a5; box-shadow:0 0 36px rgba(239,68,68,0.75); text-align:center; pointer-events:none;">
+  <div class="font-racing" style="font-size:30px; font-weight:900; letter-spacing:0.12em; color:#fff;">НЕ В ТУ СТОРОНУ</div>
+  <div id="wrong-way-sub" style="font-size:12px; font-weight:700; color:#fee2e2; margin-top:2px;">РАЗВЕРНИТЕСЬ!</div>
+</div>
+
+<div id="start-lights" class="glass hidden">
+  <div id="sl-1" class="light-bulb"></div>
+  <div id="sl-2" class="light-bulb"></div>
+  <div id="sl-3" class="light-bulb"></div>
+</div>
+
+<div id="coin-counter" class="glass" style="position:fixed;top:12px;right:14px;z-index:90;padding:9px 14px;border:1px solid rgba(250,204,21,.35);font-weight:900;color:#facc15;display:flex;gap:8px;align-items:center;">🪙 <span>Монеты: <b id="coin-balance">—</b></span></div>
+<div id="account-screen">
+  <div class="glass account-card">
+    <div class="font-racing" style="font-size:11px;letter-spacing:.25em;color:#f97316;font-weight:800;">APEX RACING</div>
+    <h2 id="account-title" class="font-racing" style="margin:8px 0 4px;">СОЗДАТЬ АККАУНТ</h2>
+    <p id="account-subtitle" style="font-size:13px;color:var(--muted);margin:0 0 16px;">Создай аккаунт Apex Racing. Он будет доступен на других устройствах.</p>
+    <label class="field-label" for="account-nickname">Никнейм</label>
+    <input id="account-nickname" type="text" maxlength="20" autocomplete="username" placeholder="Например, Racer_01">
+    <label class="field-label" for="account-car-number">Номер машины (для мини-карты)</label>
+    <input id="account-car-number" type="text" inputmode="numeric" maxlength="3" placeholder="Например, 27" value="0" />
+    <label class="field-label" for="account-password">Пароль</label>
+    <input id="account-password" type="password" maxlength="128" autocomplete="new-password" placeholder="Минимум 8 символов">
+    <div id="account-error" class="account-error"></div>
+    <button id="account-submit" class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="Auth.submit()">ЗАРЕГИСТРИРОВАТЬСЯ</button>
+    <button id="account-switch" class="account-switch" style="width:100%;" onclick="Auth.toggleMode()">Уже есть аккаунт? Войти</button>
+    <div style="font-size:10px;line-height:1.5;color:rgba(255,255,255,.45);margin-top:8px;">Аккаунт хранится на сервере Apex Racing и доступен на других устройствах.</div>
+  </div>
+</div>
+<div id="account-chip"><span id="account-chip-name"></span><button onclick="Auth.logout()">Выйти</button></div>
+
+<div id="main-menu" class="overlay active">
+  <div>
+    <div class="font-racing" style="font-size:12px; letter-spacing:0.3em; color:#f97316; font-weight:700;">REALISTIC 3D MOTORSPORT</div>
+    <h1 class="font-racing" style="font-size:48px; margin:6px 0 4px; line-height:1; text-shadow:0 6px 30px rgba(0,0,0,0.65);">APEX <span style="color:#ef4444;">RACING</span></h1>
+    <div id="menu-summary" style="color:var(--muted); font-size:14px;">Загрузка...</div>
+  </div>
+  <div class="menu-nav">
+    <button class="btn btn-primary" onclick="UI.openPreRace()">🏁 Начать гонку</button>
+    <button class="btn" onclick="Multiplayer.open()">🌐 Мультиплеер</button>
+    <button class="btn" onclick="UI.openTracks()">🛣️ Выбрать трассу</button>
+    <button class="btn" onclick="UI.openCars()">🚗 Выбрать автомобиль</button>
+    <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
+    <button class="btn" onclick="ApexFeatures.openShop()">🛒 Магазин улучшений</button>
+    <button class="btn" onclick="TrackEditor.open()">🧩 Редактор трасс (эксперимент)</button>
+    <button class="btn" onclick="UI.openSettings()">⚙️ Настройки</button>
+    <button class="btn" onclick="UI.openControls()">🎮 Управление</button>
+    <button class="btn" onclick="UI.exitNotice()">🚪 Выход</button>
+  </div>
+  <div style="font-size:12px; color:rgba(255,255,255,0.55);">WASD — управление • SPACE — ручник • SHIFT — нитро • C — камера • I — эмоции • Q — меню администратора • R — сброс • ESC — пауза</div>
+</div>
+
+<div id="prerace-modal" class="overlay modal-wrap hidden">
+  <div class="glass modal-card" style="max-width:620px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h2 class="font-racing" style="margin:0;">ПАРАМЕТРЫ ЗАЕЗДА</h2>
+      <button class="btn" onclick="UI.showMainMenu()">✕</button>
+    </div>
+    <div class="grid-2">
+      <div>
+        <label class="field-label">Трасса</label>
+        <select id="pr-track"></select>
+      </div>
+      <div>
+        <label class="field-label">Автомобиль</label>
+        <select id="pr-car"></select>
+      </div>
+      <div>
+        <label class="field-label">Количество кругов</label>
+        <select id="pr-laps">
+          <option value="1">1 круг</option>
+          <option value="2">2 круга</option>
+          <option value="3" selected>3 круга</option>
+          <option value="5">5 кругов</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Сложность ИИ</label>
+        <select id="pr-diff">
+          <option value="easy">Легко</option>
+          <option value="medium" selected>Средне</option>
+          <option value="hard">Сложно</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Погода</label>
+        <select id="pr-weather">
+          <option value="clear">Ясная погода</option>
+          <option value="cloudy">Облачная погода</option>
+          <option value="rain">Дождь</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Двигатель / Привод</label>
+        <div id="pr-spec" class="glass" style="padding:9px 12px; border-radius:10px; font-size:13px; color:#f97316; font-weight:700;">—</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:20px;">
+      <button class="btn" onclick="UI.showMainMenu()">Назад</button>
+      <button class="btn btn-primary" onclick="Game.startRaceFromUI()">🏁 СТАРТ ГОНКИ</button>
+    </div>
+  </div>
+</div>
+
+<div id="multiplayer-modal" class="overlay modal-wrap hidden"><div class="glass modal-card" style="max-width:760px;">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;"><h2 class="font-racing" style="margin:0;">МУЛЬТИПЛЕЕР</h2><button class="btn" onclick="Multiplayer.close()">✕</button></div>
+<div id="mp-status" style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Комнаты Apex Racing</div>
+<div id="mp-lobby"><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><button class="btn btn-primary" onclick="Multiplayer.createRoom()">＋ СОЗДАТЬ КОМНАТУ</button><button class="btn" onclick="Multiplayer.refreshRooms()">↻ ОБНОВИТЬ</button></div><div id="mp-room-list" style="display:grid;gap:8px;"></div></div>
+<div id="mp-room" class="hidden">
+<div class="font-racing" id="mp-room-title" style="font-size:18px;margin-bottom:6px;">КОМНАТА</div>
+<div id="mp-room-info" style="font-size:12px;color:#94a3b8;margin-bottom:12px;"></div>
+<div id="mp-player-list" style="display:grid;gap:6px;margin-bottom:14px;"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+<button class="btn" onclick="Multiplayer.toggleReady()">ГОТОВ</button>
+<button id="mp-start" class="btn btn-primary hidden" onclick="Multiplayer.startRace()">НАЧАТЬ ЗАЕЗД</button>
+<button class="btn" onclick="Multiplayer.leaveRoom()">ПОКИНУТЬ КОМНАТУ</button>
+</div>
+<div class="glass" style="padding:12px;margin-bottom:12px;">
+<div style="font-weight:800;margin-bottom:8px;">🎙️ ГОЛОСОВОЙ ЧАТ</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;">
+<button id="mp-voice-toggle" class="btn btn-primary" onclick="Multiplayer.toggleVoice()">ВКЛЮЧИТЬ МИКРОФОН</button>
+<button id="mp-voice-mute" class="btn" onclick="Multiplayer.toggleMute()" disabled>ЗАГЛУШИТЬ</button>
+</div>
+<div id="mp-voice-status" style="font-size:11px;color:#94a3b8;margin-top:8px;">Голос выключен. Браузер запросит разрешение на микрофон.</div>
+</div>
+<div class="glass" style="padding:12px;">
+<div style="font-weight:800;margin-bottom:8px;">💬 ЧАТ КОМНАТЫ</div>
+<div id="mp-chat-messages" aria-live="polite" style="height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:4px;margin-bottom:10px;user-select:text;-webkit-user-select:text;"></div>
+<div style="display:flex;gap:8px;">
+<input id="mp-chat-input" maxlength="500" placeholder="Напиши сообщение..." onkeydown="if(event.key==='Enter'){event.preventDefault();Multiplayer.sendChat();}" style="flex:1;min-width:0;padding:11px;border-radius:10px;background:#111827;color:#fff;border:1px solid rgba(255,255,255,.18);user-select:text;-webkit-user-select:text;">
+<button class="btn btn-primary" onclick="Multiplayer.sendChat()">ОТПРАВИТЬ</button>
+</div>
+<div id="mp-chat-status" style="font-size:10px;color:#94a3b8;margin-top:6px;"></div>
+</div>
+</div>
+</div></div>
+<div id="tracks-modal" class="overlay modal-wrap hidden">
+  <div class="glass modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h2 class="font-racing" style="margin:0;">ВЫБОР ТРАССЫ</h2>
+      <button class="btn" onclick="UI.showMainMenu()">✕</button>
+    </div>
+    <div id="tracks-list" class="grid-3"></div>
+  </div>
+</div>
+
+<div id="cars-modal" class="overlay modal-wrap hidden">
+  <div class="glass modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h2 class="font-racing" style="margin:0;">ВЫБОР АВТОМОБИЛЯ</h2>
+      <button class="btn" onclick="UI.showMainMenu()">✕</button>
+    </div>
+    <div id="cars-list" class="grid-3"></div>
+  </div>
+</div>
+
+<div id="garage-ui" class="overlay hidden">
+  <div class="glass garage-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <div>
+        <div class="font-racing" style="font-size:18px; font-weight:800;">ГАРАЖ</div>
+        <div id="g-car-name" style="font-size:12px; color:#f97316; font-weight:700;">—</div>
+      </div>
+      <button class="btn" onclick="UI.showMainMenu()">Назад</button>
+    </div>
+
+    <div class="garage-tabs">
+      <button class="btn btn-active" data-gtab="engine" onclick="UI.setGarageTab('engine', this)">Двигатель</button>
+      <button class="btn" data-gtab="aero" onclick="UI.setGarageTab('aero', this)">Спойлер</button>
+      <button class="btn" data-gtab="style" onclick="UI.setGarageTab('style', this)">Внешний вид</button>
+      <button class="btn" data-gtab="chassis" onclick="UI.setGarageTab('chassis', this)">Подвеска/Привод</button>
+      <button class="btn" data-gtab="editor" onclick="UI.setGarageTab('editor', this)">3D редактор</button>
+    </div>
+
+    <div id="gtab-engine">
+      <label class="field-label">Тип двигателя</label>
+      <div id="g-engines" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <div id="gtab-aero" class="hidden">
+      <label class="field-label">Спойлер / Антикрыло</label>
+      <div id="g-spoilers" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <div id="gtab-style" class="hidden">
+      <label class="field-label">Номерной знак (спереди и сзади)</label>
+      <input type="text" id="g-plate" maxlength="9" placeholder="APEX 01" oninput="Garage.setPlate(this.value)" />
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Гоночный номер (двери/капот)</label>
+          <input type="text" id="g-racenum" inputmode="numeric" maxlength="3" placeholder="0" oninput="Garage.setRaceNumber(this.value)" />
+        </div>
+        <div>
+          <div id="g-admin-map-color" style="display:none">
+            <label class="field-label">Цвет точки администратора</label>
+            <input id="g-map-color" type="color" value="#22c55e" oninput="Garage.setProp('mapMarkerColor',this.value)" style="height:42px;padding:4px" />
+          </div>
+          <label class="field-label">Наклейки / Ливрея</label>
+          <select id="g-decal" onchange="Garage.setProp('decal', this.value)">
+            <option value="none">Без наклеек</option>
+            <option value="stripes">Гоночные полосы</option>
+            <option value="apex">APEX Motorsport</option>
+            <option value="turbo">TURBO Drift</option>
+            <option value="rally">RALLY TEAM</option>
+            <option value="lightning">Молния</option>
+            <option value="flames">Пламя</option>
+            <option value="carbon">Карбон</option>
+            <option value="number">Race Number — требуется покупка</option>
+            <option value="warning">WARNING</option>
+            <option value="checkered">Клетчатый флаг</option>
+            <option value="neon">Night Runner</option>
+            <option value="shark">Shark Attack</option>
+            <option value="skull">Skull Racing</option>
+            <option value="cyber">Cyber Circuit</option>
+            <option value="retro">Retro Racing</option>
+            <option value="stealth">Stealth Carbon</option>
+            <option value="sakura">Sakura Drift</option>
+            <option value="arctic">Arctic Storm</option>
+            <option value="inferno">Inferno Flames</option>
+            <option value="military">Urban Camo</option>
+            <option value="royal">Royal Gold</option>
+            <option value="sponsor">Pro Sponsor Pack</option>
+          </select>
+        </div>
+      </div>
+      <label class="field-label">Цвет кузова</label>
+      <div id="g-body-colors" class="swatch-row"></div>
+      <label class="field-label">Цвет дисков</label>
+      <div id="g-rim-colors" class="swatch-row"></div>
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Тип дисков</label>
+          <select id="g-rim-style" onchange="Garage.setProp('rimStyle', this.value)">
+            <option value="5spoke">5-спицевые</option>
+            <option value="multi">Многоспицевые</option>
+            <option value="dish">Глубокие</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Тип шин</label>
+          <select id="g-tire-type" onchange="Garage.setProp('tireType', this.value)">
+            <option value="street">Дорожные</option>
+            <option value="sport">Спортивные</option>
+            <option value="slick">Слики</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Передний бампер</label>
+          <select id="g-front-bumper" onchange="Garage.setProp('frontBumper', this.value)">
+            <option value="stock">Сток</option>
+            <option value="sport">Спорт</option>
+            <option value="race">Гоночный</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Задний бампер</label>
+          <select id="g-rear-bumper" onchange="Garage.setProp('rearBumper', this.value)">
+            <option value="stock">Сток</option>
+            <option value="diffuser">С диффузором</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Выхлоп</label>
+          <select id="g-exhaust" onchange="Garage.setProp('exhaust', this.value)">
+            <option value="dual">Двойной</option>
+            <option value="quad">Четверной</option>
+            <option value="center">Центральный</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Тонировка стёкол</label>
+          <select id="g-tint" onchange="Garage.setProp('tint', this.value)">
+            <option value="light">Лёгкая</option>
+            <option value="medium">Средняя</option>
+            <option value="dark">Тёмная</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="gtab-chassis" class="hidden">
+      <label class="field-label">Тип привода</label>
+      <div class="grid-3">
+        <button class="btn" id="drv-FWD" onclick="Garage.setProp('drivetrain','FWD'); Garage.renderControls();">FWD</button>
+        <button class="btn" id="drv-RWD" onclick="Garage.setProp('drivetrain','RWD'); Garage.renderControls();">RWD</button>
+        <button class="btn" id="drv-AWD" onclick="Garage.setProp('drivetrain','AWD'); Garage.renderControls();">AWD</button>
+      </div>
+      <label class="field-label">Высота подвески (<span id="g-height-val">0</span>)</label>
+      <input type="range" id="g-height" min="-0.12" max="0.14" step="0.02" oninput="Garage.setProp('suspHeight', parseFloat(this.value))" />
+      <label class="field-label">Жёсткость подвески (<span id="g-stiff-val">50%</span>)</label>
+      <input type="range" id="g-stiff" min="0.5" max="1.8" step="0.1" oninput="Garage.setProp('suspStiff', parseFloat(this.value))" />
+    </div>
+
+    <div id="gtab-editor" class="hidden">
+      <div style="font-weight:800;color:#f97316;margin-bottom:8px">ФОРМА КУЗОВА — 3D РЕДАКТОР</div>
+      <p style="font-size:12px;color:#aab6c8">Меняй пропорции кузова и кабины. Изменения сразу отображаются на 3D-модели.</p>
+      <label class="field-label">Ширина кузова</label><input id="g-custom-width" type="range" min="0.85" max="1.20" step="0.01" oninput="Garage.setProp('customWidth',parseFloat(this.value))" />
+      <label class="field-label">Длина кузова</label><input id="g-custom-length" type="range" min="0.88" max="1.18" step="0.01" oninput="Garage.setProp('customLength',parseFloat(this.value))" />
+      <label class="field-label">Высота крыши</label><input id="g-custom-roof" type="range" min="0.75" max="1.25" step="0.01" oninput="Garage.setProp('customRoof',parseFloat(this.value))" />
+      <label class="field-label">Общая высота кузова</label><input id="g-custom-height" type="range" min="0.85" max="1.20" step="0.01" oninput="Garage.setProp('customHeight',parseFloat(this.value))" />
+      <div class="grid-2" style="margin-top:10px"><button class="btn" onclick="Garage.resetShape()">Сбросить форму</button><button class="btn" onclick="Garage.exportBuild()">Экспорт конфигурации</button></div>
+      <p style="font-size:11px;color:#94a3b8">Первый этап редактора: параметрическая настройка формы. Свободное редактирование вершин и импорт произвольных 3D-моделей пока не реализованы.</p>
+    </div>
+    <div style="margin-top:16px; border-top:1px solid rgba(255,255,255,0.12); padding-top:12px;">
+      <div class="stat-row"><div class="stat-label"><span>Мощность</span><span id="st-hp">—</span></div><div class="stat-bar"><div id="bar-hp" class="stat-fill"></div></div></div>
+      <div class="stat-row"><div class="stat-label"><span>Макс. скорость</span><span id="st-spd">—</span></div><div class="stat-bar"><div id="bar-spd" class="stat-fill"></div></div></div>
+      <div class="stat-row"><div class="stat-label"><span>Ускорение</span><span id="st-acc">—</span></div><div class="stat-bar"><div id="bar-acc" class="stat-fill"></div></div></div>
+      <div class="stat-row"><div class="stat-label"><span>Сцепление / Аэро</span><span id="st-grp">—</span></div><div class="stat-bar"><div id="bar-grp" class="stat-fill"></div></div></div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:6px;">
+        <span>Масса: <b id="st-mass" style="color:#fff;">—</b></span>
+        <span>Прижимная сила: <b id="st-down" style="color:#fff;">—</b></span>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" style="width:100%; margin-top:14px;" onclick="UI.openPreRace()">🏁 Выехать на трассу</button>
+  </div>
+
+  <div style="display:flex; flex-direction:column; justify-content:flex-end; align-items:flex-end; gap:10px; pointer-events:auto;">
+    <div style="font-size:12px; color:rgba(255,255,255,0.75); background:rgba(0,0,0,0.45); padding:6px 12px; border-radius:99px;">Мышь: вращать • Колёсико: масштаб</div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" onclick="Garage.setView('front')">Спереди</button>
+      <button class="btn" onclick="Garage.setView('side')">Сбоку</button>
+      <button class="btn" onclick="Garage.setView('rear')">Сзади</button>
+      <button class="btn" onclick="Garage.setView('iso')">Обзор</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings-modal" class="overlay modal-wrap hidden">
+  <div class="glass modal-card" style="max-width:500px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h2 class="font-racing" style="margin:0;">НАСТРОЙКИ</h2>
+      <button class="btn" onclick="UI.showMainMenu()">✕</button>
+    </div>
+    <label class="field-label">Качество графики</label>
+    <select id="s-quality" onchange="Settings.setQuality(this.value)">
+      <option value="low">Низкое</option>
+      <option value="medium">Среднее</option>
+      <option value="high">Высокое</option>
+      <option value="ultra">Ультра</option>
+    </select>
+    <label class="field-label">Громкость звука (<span id="s-vol-val">70%</span>)</label>
+    <input type="range" id="s-vol" min="0" max="1" step="0.05" oninput="Settings.setVolume(parseFloat(this.value))" />
+    <label class="field-label">Погода по умолчанию</label>
+    <select id="s-weather" onchange="Settings.setWeather(this.value)">
+      <option value="clear">Ясная погода</option>
+      <option value="cloudy">Облачная погода</option>
+      <option value="rain">Дождь</option>
+    </select>
+    <label style="display:flex; align-items:center; gap:8px; margin-top:14px; font-size:14px; cursor:pointer;">
+      <input type="checkbox" id="s-hud" style="width:auto;" onchange="Settings.setShowHud(this.checked)" /> Показывать HUD во время гонки
+    </label>
+    <div style="display:flex; justify-content:space-between; margin-top:20px;">
+      <button class="btn" onclick="Settings.resetSave()">Сбросить сохранение</button>
+      <button class="btn btn-primary" onclick="UI.showMainMenu()">Готово</button>
+    </div>
+  </div>
+</div>
+
+<div id="controls-modal" class="overlay modal-wrap hidden">
+  <div class="glass modal-card" style="max-width:520px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h2 class="font-racing" style="margin:0;">УПРАВЛЕНИЕ</h2>
+      <button class="btn" onclick="UI.showMainMenu()">✕</button>
+    </div>
+    <div style="display:grid; grid-template-columns:120px 1fr; gap:10px; font-size:14px; line-height:1.8;">
+      <b>W / ↑</b><span>Газ / движение вперёд</span>
+      <b>S / ↓</b><span>Торможение / задний ход</span>
+      <b>A / D</b><span>Поворот влево / вправо</span>
+      <b>SPACE</b><span>Ручник: блокирует задние колёса для дрифта</span>
+      <b>SHIFT</b><span>Нитро / дополнительная мощность</span>
+      <b>C</b><span>Переключение камеры (4 режима)</span>
+      <b>I</b><span>Открыть / закрыть эмоции</span>
+      <b>Q</b><span>Меню администратора (только подтверждённая роль)</span>
+      <b>R</b><span>Восстановление на трассе</span>
+      <b>TAB</b><span>Таблица гонки / позиции</span>
+      <b>ESC</b><span>Меню паузы</span>
+      <b>H</b><span>Скрыть / показать HUD</span>
+    </div>
+  </div>
+</div>
+
+<div id="hud" class="overlay hidden">
+  <div class="hud-top">
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <div class="glass hud-chip">
+        <div style="font-size:11px; color:var(--muted);">ПОЗИЦИЯ</div>
+        <div class="font-racing" style="font-size:28px; font-weight:900;"><span id="h-pos">1</span><span style="font-size:15px; color:var(--muted);">/4</span></div>
+      </div>
+      <div class="glass hud-chip">
+        <div style="font-size:11px; color:var(--muted);">КРУГ</div>
+        <div class="font-racing" style="font-size:28px; font-weight:900;"><span id="h-lap">1</span><span style="font-size:15px; color:var(--muted);">/<span id="h-total-laps">3</span></span></div>
+      </div>
+      <div class="glass hud-chip">
+        <div style="font-size:11px; color:var(--muted);">ВРЕМЯ КРУГА</div>
+        <div class="font-racing" id="h-time" style="font-size:22px; font-weight:800;">00:00.00</div>
+        <div style="font-size:11px; color:#22c55e;">Лучшее: <span id="h-best">--:--.--</span></div>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+      <div class="glass" style="padding:6px;">
+        <canvas id="minimap-canvas" width="150" height="150"></canvas>
+      </div>
+      <div id="h-cam-name" class="glass" style="padding:4px 10px; font-size:11px; color:var(--muted);">Камера: Третье лицо</div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="glass hud-chip" style="min-width:170px;">
+      <div style="font-size:11px; color:var(--muted);">НИТРО (SHIFT)</div>
+      <div class="rpm-bar" style="width:150px;"><div id="h-boost" class="rpm-fill" style="background:linear-gradient(90deg,#38bdf8,#6366f1); width:100%;"></div></div>
+      <div id="h-weather-lbl" style="font-size:11px; color:var(--muted); margin-top:6px;">Погода: Ясно</div>
+    </div>
+    <div class="glass hud-chip" style="text-align:right;">
+      <div style="display:flex; align-items:baseline; justify-content:flex-end; gap:10px;">
+        <span id="h-gear" class="font-racing" style="font-size:26px; font-weight:900; color:#f97316;">N</span>
+        <span id="h-speed" class="font-racing speed-num">0</span>
+        <span style="font-size:13px; color:var(--muted); font-weight:700;">КМ/Ч</span>
+      </div>
+      <div class="rpm-bar"><div id="h-rpm" class="rpm-fill"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-overlay" class="overlay modal-wrap hidden" style="pointer-events:none; background:rgba(0,0,0,0.35);">
+  <div class="glass" style="padding:20px 26px; min-width:360px;">
+    <div class="font-racing" style="font-size:16px; margin-bottom:10px;">ТЕКУЩАЯ ГОНКА</div>
+    <div id="tab-rows" style="display:flex; flex-direction:column; gap:8px; font-size:14px;"></div>
+  </div>
+</div>
+
+<div id="pause-modal" class="overlay modal-wrap hidden">
+  <div class="glass" style="padding:26px; width:340px; text-align:center;">
+    <h2 class="font-racing" style="margin:0 0 18px;">ПАУЗА</h2>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button class="btn btn-primary" onclick="Game.resume()">Продолжить</button>
+      <button class="btn" onclick="Game.restartRace()">Перезапустить гонку</button>
+      <button class="btn" onclick="UI.openGarage()">В гараж</button>
+      <button class="btn" onclick="UI.showMainMenu()">Главное меню</button>
+    </div>
+  </div>
+</div>
+
+<div id="finish-modal" class="overlay modal-wrap hidden">
+  <div class="glass" style="padding:28px; width:440px; max-width:92vw; text-align:center;">
+    <div class="font-racing" style="color:#f97316; font-size:13px; letter-spacing:0.2em;">ФИНИШ!</div>
+    <h2 id="f-title" class="font-racing" style="font-size:34px; margin:6px 0 14px;">1 МЕСТО</h2>
+    <div id="f-stats" style="font-size:14px; color:var(--muted); margin-bottom:18px; line-height:1.9;"></div>
+    <div style="display:flex; gap:10px; justify-content:center;">
+      <button class="btn btn-primary" onclick="Game.restartRace()">Ещё раз</button>
+      <button class="btn" onclick="UI.openGarage()">Гараж</button>
+      <button class="btn" onclick="UI.showMainMenu()">Меню</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+const CARS = [
+  { id: 'apex_gt', name: 'Apex GT Coupe', desc: 'Сбалансированное спортивное купе с отличной управляемостью.', length: 4.5, width: 1.92, height: 1.26, wheelBase: 2.68, baseMass: 1320, baseGrip: 1.15, cabinStart: -0.75, cabinEnd: 0.95, roofH: 0.56, hoodH: 0.62, defaultColor: '#e11d48', defaultEngine: 'V8', defaultDrive: 'RWD' },
+  { id: 'valkyrie_rs', name: 'Valkyrie RS', desc: 'Агрессивный суперкар с широким кузовом и низкой посадкой.', length: 4.65, width: 2.02, height: 1.16, wheelBase: 2.74, baseMass: 1240, baseGrip: 1.28, cabinStart: -0.85, cabinEnd: 0.85, roofH: 0.48, hoodH: 0.54, defaultColor: '#0ea5e9', defaultEngine: 'V10', defaultDrive: 'AWD' },
+  { id: 'titan_proto', name: 'Titan V12 Proto', desc: 'Трековый гиперкар с экстремальной аэродинамикой.', length: 4.78, width: 2.06, height: 1.10, wheelBase: 2.82, baseMass: 1180, baseGrip: 1.38, cabinStart: -0.9, cabinEnd: 0.75, roofH: 0.44, hoodH: 0.50, defaultColor: '#f59e0b', defaultEngine: 'V12', defaultDrive: 'AWD' },
+  { id: 'street_86', name: 'Street 86', desc: 'Лёгкое заднеприводное купе для дрифта.', length: 4.24, width: 1.82, height: 1.28, wheelBase: 2.57, baseMass: 1190, baseGrip: 1.02, cabinStart: -0.72, cabinEnd: 0.90, roofH: 0.58, hoodH: 0.60, defaultColor: '#f8fafc', defaultEngine: 'V6', defaultDrive: 'RWD' },
+  { id: 'muscle_r', name: 'Muscle R', desc: 'Мощный американский маслкар.', length: 4.92, width: 2.00, height: 1.38, wheelBase: 2.91, baseMass: 1660, baseGrip: 1.08, cabinStart: -0.88, cabinEnd: 0.96, roofH: 0.62, hoodH: 0.72, defaultColor: '#2563eb', defaultEngine: 'V8', defaultDrive: 'RWD' },
+  { id: 'rally_x', name: 'Rally X', desc: 'Раллийный хэтчбек с высоким кузовом.', length: 4.18, width: 1.88, height: 1.48, wheelBase: 2.55, baseMass: 1280, baseGrip: 1.20, cabinStart: -0.68, cabinEnd: 0.88, roofH: 0.68, hoodH: 0.58, defaultColor: '#22c55e', defaultEngine: 'V6', defaultDrive: 'AWD' },
+  { id: 'euro_gt', name: 'Euro GT', desc: 'Гран-туризмо для быстрых трасс.', length: 4.82, width: 1.98, height: 1.30, wheelBase: 2.88, baseMass: 1510, baseGrip: 1.24, cabinStart: -0.92, cabinEnd: 0.86, roofH: 0.55, hoodH: 0.66, defaultColor: '#7c3aed', defaultEngine: 'V10', defaultDrive: 'AWD' },
+  { id: 'track_monster', name: 'Track Monster', desc: 'Широкий трековый автомобиль с большим прижимом.', length: 4.70, width: 2.12, height: 1.12, wheelBase: 2.80, baseMass: 1160, baseGrip: 1.42, cabinStart: -0.86, cabinEnd: 0.80, roofH: 0.46, hoodH: 0.52, defaultColor: '#f97316', defaultEngine: 'V12', defaultDrive: 'AWD' },
+  { id: 'apex_omega', name: 'APEX OMEGA Founder Edition', desc: 'Суперлимитированный гиперкар из набора Founder Omega.', length: 4.82, width: 2.16, height: 1.08, wheelBase: 2.86, baseMass: 1090, baseGrip: 1.48, cabinStart: -0.91, cabinEnd: 0.78, roofH: 0.43, hoodH: 0.49, defaultColor: '#facc15', defaultEngine: 'V12', defaultDrive: 'AWD' }
+];
+const ENGINES = {
+  V2:  { name: 'V2 Eco',   hp: 190, torque: 210, maxSpeed: 205, mass: 75,  accel: 12.5, pitchBase: 55,  pitchMul: 140, wave: 'triangle', fuel: 'Низкий' },
+  V6:  { name: 'V6 Twin',  hp: 380, torque: 420, maxSpeed: 258, mass: 135, accel: 17.5, pitchBase: 68,  pitchMul: 185, wave: 'sawtooth', fuel: 'Средний' },
+  V8:  { name: 'V8 Race',  hp: 560, torque: 610, maxSpeed: 298, mass: 185, accel: 22.0, pitchBase: 52,  pitchMul: 195, wave: 'sawtooth', fuel: 'Высокий' },
+  V10: { name: 'V10 GT',   hp: 710, torque: 680, maxSpeed: 332, mass: 205, accel: 25.5, pitchBase: 82,  pitchMul: 255, wave: 'sawtooth', fuel: 'Очень высокий' },
+  V12: { name: 'V12 Hyper',hp: 920, torque: 840, maxSpeed: 368, mass: 250, accel: 29.0, pitchBase: 95,  pitchMul: 295, wave: 'square',   fuel: 'Экстрим' }
+};
+const SPOILERS = {
+  none:   { name: 'Без спойлера',           downforce: 0.0,  drag: 0.00 },
+  small:  { name: 'Маленький спортивный',   downforce: 0.14, drag: 0.02 },
+  medium: { name: 'Средний спойлер',        downforce: 0.28, drag: 0.04 },
+  large:  { name: 'Большой гоночный',       downforce: 0.45, drag: 0.07 },
+  gt:     { name: 'GT-спойлер',             downforce: 0.62, drag: 0.10 },
+  active: { name: 'Регулируемое антикрыло', downforce: 0.78, drag: 0.11 }
+};
+const BODY_COLORS = ['#e11d48','#ef4444','#f97316','#f59e0b','#eab308','#22c55e','#0ea5e9','#2563eb','#7c3aed','#f8fafc','#1e293b','#64748b'];
+const RIM_COLORS  = ['#e2e8f0','#94a3b8','#1e293b','#f59e0b','#ef4444','#38bdf8'];
+const TRACKS = [
+  { id: 'nurburgring', name: 'Nürburgring Nordschleife', country: 'Германия', desc: 'Лесная легендарная трасса с перепадами высот и множеством поворотов.', roadWidth: 16, lengthLabel: '2.4 км (GP-петля)', skyColor: 0x6ba2d9, fogColor: 0x8bb8de, groundColor: 0x2d5a27, treeDensity: 1.3, points: [[0,0,-220],[140,1,-220],[230,2.5,-170],[260,4,-80],[210,5,0],[150,4.5,60],[210,3,140],[240,1.5,230],[160,0,280],[60,-1,250],[-20,0,190],[-90,1.5,240],[-190,3.5,230],[-250,4.5,150],[-230,3.5,50],[-160,2,10],[-210,1,-80],[-220,0,-170],[-120,0,-220]] },
+  { id: 'spa', name: 'Spa-Francorchamps', country: 'Бельгия', desc: 'Скоростные прямые и знаменитый подъём Eau Rouge.', roadWidth: 17, lengthLabel: '2.6 км', skyColor: 0x779ec4, fogColor: 0x99b3cc, groundColor: 0x2f5e34, treeDensity: 1.0, points: [[0,0,-240],[150,0,-240],[250,-1,-180],[260,3,-70],[220,6,40],[170,5.5,160],[110,3.5,260],[0,2,290],[-120,1,240],[-210,0.5,150],[-260,1.5,30],[-230,2.5,-80],[-150,1.5,-120],[-180,0.5,-190],[-110,0,-240]] },
+  { id: 'suzuka', name: 'Suzuka Circuit', country: 'Япония', desc: 'S-Curves, связка Degner и финальная шикана.', roadWidth: 16, lengthLabel: '2.3 км', skyColor: 0x5ca4e8, fogColor: 0x9ac6ee, groundColor: 0x3b6e35, treeDensity: 0.9, points: [[0,0,-210],[160,0,-210],[240,0.8,-160],[210,1.8,-90],[140,2.5,-70],[180,3,-10],[120,2.8,40],[190,2,110],[220,0.8,200],[130,0,260],[20,1,220],[-40,2,140],[-130,3,190],[-230,2.5,150],[-260,1.2,50],[-200,0.6,-40],[-250,0,-130],[-160,0,-210]] }
+];
+
+const DEFAULT_SAVE = {
+  carId: 'apex_gt', trackId: 'nurburgring', engine: 'V8', spoiler: 'medium',
+  customWidth: 1.00, customLength: 1.00, customRoof: 1.00, customHeight: 1.00,
+  bodyColor: '#e11d48', rimColor: '#e2e8f0', rimStyle: '5spoke', tireType: 'sport',
+  frontBumper: 'sport', rearBumper: 'diffuser', exhaust: 'dual', tint: 'medium',
+  drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', mapMarkerColor: '#ef4444', decal: 'stripes',
+  quality: 'high', weather: 'clear', volume: 0.7, showHud: true, coins: 0, bestTimes: {}
+};
+let Save = loadSave();
+function loadSave() {
+  try {
+    const raw = localStorage.getItem('apex_racing_3d_v1');
+    if (!raw) return { ...DEFAULT_SAVE, bestTimes: {} };
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_SAVE, ...parsed, bestTimes: parsed.bestTimes || {} };
+  } catch (e) { return { ...DEFAULT_SAVE, bestTimes: {} }; }
+}
+function persistSave() {
+  try { localStorage.setItem('apex_racing_3d_v1', JSON.stringify(Save)); } catch (e) {}
+}
+function hasFounderBundle() {
+  return !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('founder_omega_bundle'));
+}
+function getCarDef(id = Save.carId) {
+  if (id === 'apex_omega' && !hasFounderBundle()) return CARS[0];
+  return CARS.find(c => c.id === id) || CARS[0];
+}
+function updateCoinCounter() {
+  const el=document.getElementById('coin-balance'); if(!el)return;
+  const session=window.ApexSessionData;
+  const value=session && session.verified===true ? session.coins : (Number.isFinite(Number(Save.coins)) ? Number(Save.coins) : 0);
+  el.textContent=value===null||value===undefined?'—':(value==='infinity'?'∞':Number(value).toLocaleString('ru-RU'));
+}
+function getTrackDef(id = Save.trackId) { return TRACKS.find(t => t.id === id) || TRACKS[0]; }
+function getCarStats() {
+  const c = getCarDef();
+  const e = ENGINES[Save.engine] || ENGINES.V8;
+  const s = SPOILERS[Save.spoiler] || SPOILERS.none;
+  const tireBonus = Save.tireType === 'slick' ? 0.16 : Save.tireType === 'sport' ? 0.08 : 0;
+  const mass = c.baseMass + e.mass;
+  const topSpeed = Math.round(e.maxSpeed * (1 - s.drag * 0.45));
+  const grip = c.baseGrip + s.downforce * 0.35 + tireBonus;
+  const accel = e.accel * (1450 / mass) * (Save.drivetrain === 'AWD' ? 1.08 : 1.0);
+  return { hp: e.hp, torque: e.torque, mass, topSpeed, grip, accel, downforce: Math.round(s.downforce * 100) };
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+}
+window.addEventListener('error', (e) => {
+  console.error('Game error:', e.error || e.message);
+  toast('Ошибка: ' + (e.message || 'см. консоль'));
+});
+
+const Sound = {
+  ctx: null, master: null, engOsc: null, engOsc2: null, engGain: null, screechGain: null, screechSrc: null, started: false,
+  init() {
+    try {
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(()=>{}); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = Save.volume;
+      this.master.connect(this.ctx.destination);
+      this.engGain = this.ctx.createGain();
+      this.engGain.gain.value = 0.0;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.value = 520;
+      this.engGain.connect(filter); filter.connect(this.master);
+      this.engOsc = this.ctx.createOscillator();
+      this.engOsc2 = this.ctx.createOscillator();
+      this.engOsc.type = 'sawtooth'; this.engOsc2.type = 'triangle';
+      this.engOsc.frequency.value = 60; this.engOsc2.frequency.value = 120;
+      this.engOsc.connect(this.engGain); this.engOsc2.connect(this.engGain);
+      this.engOsc.start(); this.engOsc2.start();
+      const bufSize = this.ctx.sampleRate * 1.5;
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      this.screechSrc = this.ctx.createBufferSource();
+      this.screechSrc.buffer = buf; this.screechSrc.loop = true;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1650; bp.Q.value = 4.5;
+      this.screechGain = this.ctx.createGain(); this.screechGain.gain.value = 0;
+      this.screechSrc.connect(bp); bp.connect(this.screechGain); this.screechGain.connect(this.master);
+      this.screechSrc.start();
+      this.started = true;
+    } catch (e) {}
+  },
+  setVolume(v) { if (this.master) this.master.gain.value = v; },
+  updateEngine(rpmRatio, active, driftAmount) {
+    if (!this.started || !this.ctx) return;
+    const eng = ENGINES[Save.engine] || ENGINES.V8;
+    if (this.engOsc.type !== eng.wave) this.engOsc.type = eng.wave;
+    const now = this.ctx.currentTime;
+    const freq = eng.pitchBase + rpmRatio * eng.pitchMul;
+    this.engOsc.frequency.setTargetAtTime(freq, now, 0.04);
+    this.engOsc2.frequency.setTargetAtTime(freq * 2.01, now, 0.04);
+    this.engGain.gain.setTargetAtTime(active ? (0.09 + rpmRatio * 0.08) : 0.0, now, 0.08);
+    this.screechGain.gain.setTargetAtTime(0.0, now, 0.05); // Tyre/curb squeal disabled by request.
+  },
+  beep(freq = 600, dur = 0.18) {
+    this.init(); if (!this.ctx) return;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.18, this.ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(); o.stop(this.ctx.currentTime + dur);
+  },
+  shift() { this.init(); if (!this.ctx) return; this.beep(180, 0.06); },
+  crash(intensity = 0.5) {
+    this.init(); if (!this.ctx) return;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(110, this.ctx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(28, this.ctx.currentTime + 0.18);
+    g.gain.setValueAtTime(Math.min(0.28, 0.1 + intensity * 0.2), this.ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2);
+    o.connect(g); g.connect(this.master);
+    o.start(); o.stop(this.ctx.currentTime + 0.21);
+  }
+};
+
+function createAsphaltTexture() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2c3037'; ctx.fillRect(0,0,512,512);
+  ctx.fillStyle = 'rgba(18,20,24,0.38)';
+  ctx.fillRect(110, 0, 72, 512);
+  ctx.fillRect(330, 0, 72, 512);
+  for (let i = 0; i < 8000; i++) {
+    const v = 32 + Math.floor(Math.random() * 40);
+    ctx.fillStyle = `rgb(${v},${v},${v+3})`;
+    ctx.fillRect(Math.random()*512, Math.random()*512, 2, 2);
+  }
+  for (let i = 0; i < 450; i++) {
+    const isLeft = Math.random() > 0.5;
+    const x = isLeft ? Math.random() * 58 : 454 + Math.random() * 58;
+    const y = Math.random() * 512;
+    ctx.fillStyle = `rgba(110,92,68,${0.08 + Math.random()*0.18})`;
+    ctx.beginPath(); ctx.arc(x, y, 2 + Math.random()*5, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.fillStyle = '#e5e7eb'; ctx.fillRect(20, 0, 10, 512); ctx.fillRect(482, 0, 10, 512);
+  ctx.fillStyle = '#f8fafc';
+  for (let y = 0; y < 512; y += 96) ctx.fillRect(252, y, 8, 48);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+function createStartFinishTexture(label) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#262a30'; ctx.fillRect(0,0,512,160);
+  const sz = 24;
+  for (let y = 0; y < 48; y += sz) {
+    for (let x = 0; x < 512; x += sz) {
+      ctx.fillStyle = ((x/sz + y/sz) % 2 === 0) ? '#f8fafc' : '#111827';
+      ctx.fillRect(x, 12 + y, sz, sz);
+    }
+  }
+  ctx.fillStyle = '#facc15';
+  ctx.font = '900 52px Orbitron, Arial, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label || 'START / FINISH', 256, 112);
+  const t = new THREE.CanvasTexture(c);
+  t.needsUpdate = true;
+  return t;
+}
+
+function createGuardrailTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, 0, 256, 128);
+  // Horizontal corrugated W-beam ribs
+  ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 10, 256, 22);
+  ctx.fillStyle = '#64748b'; ctx.fillRect(0, 32, 256, 14);
+  ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 46, 256, 24);
+  ctx.fillStyle = '#475569'; ctx.fillRect(0, 70, 256, 14);
+  ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 84, 256, 22);
+  // Subtle grime & bolts
+  ctx.fillStyle = 'rgba(15,23,42,0.35)';
+  for (let x = 32; x < 256; x += 64) {
+    ctx.beginPath(); ctx.arc(x, 58, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+  t.repeat.set(36, 1);
+  return t;
+}
+
+function createBannerTexture(text, bg) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg || '#dc2626'; ctx.fillRect(0,0,512,96);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,512,8); ctx.fillRect(0,88,512,8);
+  ctx.font = '900 44px Orbitron, Arial, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 50);
+  const t = new THREE.CanvasTexture(c);
+  t.needsUpdate = true;
+  return t;
+}
+function createGrassTexture(hex) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#' + hex.toString(16).padStart(6,'0'); ctx.fillRect(0,0,256,256);
+  for (let i = 0; i < 2500; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
+    ctx.fillRect(Math.random()*256, Math.random()*256, 3, 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(36, 36);
+  return t;
+}
+function createNumberTexture(num, bg) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,128,128);
+  ctx.fillStyle = bg || '#f8fafc';
+  ctx.beginPath(); ctx.arc(64,64,54,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 6; ctx.stroke();
+  ctx.fillStyle = '#0f172a'; ctx.font = '900 58px Orbitron, Arial, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText((num || '07').slice(0,3), 64, 68);
+  const t = new THREE.CanvasTexture(c);
+  t.needsUpdate = true;
+  return t;
+}
+function createStickerTexture(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#facc15'; ctx.fillRect(0,0,256,64);
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(0,0,256,6); ctx.fillRect(0,58,256,6);
+  ctx.font = '900 32px Orbitron, Arial, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.needsUpdate = true;
+  return t;
+}
+function createPlateTexture(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f8fafc'; ctx.fillRect(0,0,256,64);
+  ctx.fillStyle = '#1d4ed8'; ctx.fillRect(0,0,28,64);
+  ctx.fillStyle = '#facc15'; ctx.fillRect(6,12,16,4);
+  ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4; ctx.strokeRect(2,2,252,60);
+  ctx.fillStyle = '#0f172a'; ctx.font = '900 32px Orbitron, Arial, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText((text || 'APEX 01').toUpperCase().slice(0,9), 140, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.needsUpdate = true;
+  return t;
+}
+
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 1600);
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.85);
+scene.add(hemiLight);
+const sunLight = new THREE.DirectionalLight(0xffffff, 1.35);
+sunLight.position.set(120, 180, 90);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 20; sunLight.shadow.camera.far = 520;
+const d = 140;
+sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+scene.add(sunLight);
+
+const worldGroup = new THREE.Group(); scene.add(worldGroup);
+const rainCount = 2500;
+const rainGeo = new THREE.BufferGeometry();
+const rainPos = new Float32Array(rainCount * 3);
+for (let i = 0; i < rainCount; i++) {
+  rainPos[i*3] = (Math.random()-0.5)*160;
+  rainPos[i*3+1] = Math.random()*60;
+  rainPos[i*3+2] = (Math.random()-0.5)*160;
+}
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainMat = new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.28, transparent: true, opacity: 0.65 });
+const rainSystem = new THREE.Points(rainGeo, rainMat);
+rainSystem.visible = false; scene.add(rainSystem);
+
+const garageGroup = new THREE.Group();
+const gFloor = new THREE.Mesh(new THREE.CylinderGeometry(12, 12.5, 0.4, 48), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.28, metalness: 0.65 }));
+gFloor.position.y = -0.2; gFloor.receiveShadow = true; garageGroup.add(gFloor);
+const gRing = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.06, 12, 64), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+gRing.rotation.x = Math.PI/2; gRing.position.y = 0.03; garageGroup.add(gRing);
+const gSpot = new THREE.PointLight(0xffffff, 1.8, 30); gSpot.position.set(0, 8, 5); garageGroup.add(gSpot);
+scene.add(garageGroup);
+
+function applyGraphicsQuality() {
+  const q = Save.quality;
+  const pr = q === 'ultra' ? Math.min(window.devicePixelRatio, 2) : q === 'high' ? Math.min(window.devicePixelRatio, 1.5) : q === 'medium' ? 1.0 : 0.75;
+  renderer.setPixelRatio(pr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = q !== 'low';
+  sunLight.castShadow = q !== 'low';
+  const sm = q === 'ultra' ? 2048 : q === 'high' ? 1024 : 512;
+  if (sunLight.shadow.mapSize.x !== sm) {
+    sunLight.shadow.mapSize.set(sm, sm);
+    if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+  }
+}
+function applyWeather(w) {
+  const t = getTrackDef();
+  if (Mode === 'garage' || Mode === 'menu') {
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog = new THREE.Fog(0x0b1120, 18, 65);
+    rainSystem.visible = false; return;
+  }
+  if (w === 'rain') {
+    scene.background = new THREE.Color(0x3b4958); scene.fog = new THREE.Fog(0x475569, 45, 290);
+    hemiLight.intensity = 0.65; sunLight.intensity = 0.55; rainSystem.visible = true;
+  } else if (w === 'cloudy') {
+    scene.background = new THREE.Color(0x7c8b9c); scene.fog = new THREE.Fog(0x8899aa, 80, 420);
+    hemiLight.intensity = 0.85; sunLight.intensity = 0.85; rainSystem.visible = false;
+  } else {
+    scene.background = new THREE.Color(t.skyColor); scene.fog = new THREE.Fog(t.fogColor, 110, 560);
+    hemiLight.intensity = 0.9; sunLight.intensity = 1.4; rainSystem.visible = false;
+  }
+}
+
+function buildCarMesh(carDef, cfg) {
+  carDef = { ...carDef, width: carDef.width * (cfg.customWidth || 1), length: carDef.length * (cfg.customLength || 1), roofH: carDef.roofH * (cfg.customRoof || 1), height: carDef.height * (cfg.customHeight || 1) };
+  const root = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  bodyGroup.scale.y = cfg.customHeight || 1;
+  root.add(bodyGroup);
+  const paintMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(cfg.bodyColor || carDef.defaultColor), metalness: 0.68, roughness: 0.24 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.65, metalness: 0.35 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.92, roughness: 0.14 });
+  const tintOp = cfg.tint === 'dark' ? 0.92 : cfg.tint === 'medium' ? 0.72 : 0.45;
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.08, transparent: true, opacity: tintOp });
+  const rimMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(cfg.rimColor || '#e2e8f0'), metalness: 0.85, roughness: 0.22 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.92 });
+  const brakeMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x550000, emissiveIntensity: 0.8 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 1.5 });
+  const W = carDef.width, L = carDef.length;
+  bodyGroup.position.y = 0.56 + (cfg.suspHeight || 0);
+  const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(W, 0.48, L * 0.94), paintMat);
+  lowerBody.position.y = 0.05; lowerBody.castShadow = true; lowerBody.receiveShadow = true; bodyGroup.add(lowerBody);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(W * 0.94, 0.22, L * 0.34), paintMat);
+  hood.position.set(0, 0.26, L * 0.26); hood.rotation.x = 0.1; hood.castShadow = true; bodyGroup.add(hood);
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(W * 0.56, 0.22, 0.08), trimMat);
+  grille.position.set(0, -0.04, L * 0.475); bodyGroup.add(grille);
+  for (const s of [-1, 1]) {
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, L * 0.56), trimMat);
+    skirt.position.set(s * (W * 0.51), -0.18, 0); bodyGroup.add(skirt);
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.14), paintMat);
+    mirror.position.set(s * (W * 0.52), 0.38, 0.55); bodyGroup.add(mirror);
+  }
+  const cabLen = L * 0.42;
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(W * 0.80, carDef.roofH, cabLen), glassMat);
+  cabin.position.set(0, 0.3 + carDef.roofH * 0.42, -0.18); cabin.castShadow = true; bodyGroup.add(cabin);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(W * 0.78, 0.08, cabLen * 0.86), paintMat);
+  roof.position.set(0, 0.3 + carDef.roofH * 0.88, -0.18); roof.castShadow = true; bodyGroup.add(roof);
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(W * 0.78, 0.06, 0.85), glassMat);
+  ws.position.set(0, 0.48, 0.62); ws.rotation.x = 0.58; bodyGroup.add(ws);
+  const rw = new THREE.Mesh(new THREE.BoxGeometry(W * 0.76, 0.06, 0.85), glassMat);
+  rw.position.set(0, 0.48, -0.96); rw.rotation.x = -0.58; bodyGroup.add(rw);
+  const fBumpSize = cfg.frontBumper === 'race' ? 0.28 : cfg.frontBumper === 'sport' ? 0.2 : 0.12;
+  const fBumper = new THREE.Mesh(new THREE.BoxGeometry(W * 1.01, 0.14, fBumpSize), trimMat);
+  fBumper.position.set(0, -0.2, L * 0.47 + fBumpSize * 0.25); bodyGroup.add(fBumper);
+  const rBumper = new THREE.Mesh(new THREE.BoxGeometry(W * 0.98, cfg.rearBumper === 'diffuser' ? 0.22 : 0.14, 0.18), trimMat);
+  rBumper.position.set(0, -0.18, -L * 0.475); bodyGroup.add(rBumper);
+  for (const s of [-1, 1]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.08), headMat);
+    hl.position.set(s * (W * 0.34), 0.14, L * 0.472); bodyGroup.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 0.08), brakeMat);
+    tl.position.set(s * (W * 0.32), 0.16, -L * 0.472); bodyGroup.add(tl);
+  }
+  const exCount = cfg.exhaust === 'quad' ? [-0.62,-0.44,0.44,0.62] : cfg.exhaust === 'center' ? [-0.12,0.12] : [-0.52,0.52];
+  exCount.forEach(x => {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.28, 12), chromeMat);
+    pipe.rotation.x = Math.PI/2; pipe.position.set(x, -0.16, -L * 0.51); bodyGroup.add(pipe);
+  });
+  const sp = cfg.spoiler || 'none';
+  if (sp !== 'none') {
+    const spGroup = new THREE.Group();
+    spGroup.position.set(0, 0.30, -L * 0.43);
+    if (sp === 'small') {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(W * 0.78, 0.05, 0.18), paintMat);
+      blade.position.y = 0.08; spGroup.add(blade);
+    } else if (sp === 'medium') {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(W * 0.88, 0.06, 0.28), paintMat);
+      blade.position.y = 0.22; spGroup.add(blade);
+      for (const s of [-0.55, 0.55]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.14), trimMat); leg.position.set(s, 0.1, 0); spGroup.add(leg); }
+    } else if (sp === 'large') {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(W * 0.98, 0.07, 0.38), trimMat);
+      blade.position.y = 0.38; blade.rotation.x = 0.08; spGroup.add(blade);
+      for (const s of [-0.62, 0.62]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.4, 0.2), trimMat); leg.position.set(s, 0.18, 0); spGroup.add(leg); }
+    } else if (sp === 'gt') {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(W * 1.08, 0.06, 0.44), paintMat);
+      blade.position.y = 0.48; blade.rotation.x = 0.12; spGroup.add(blade);
+      for (const s of [-0.68, 0.68]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.22), trimMat); leg.position.set(s, 0.24, 0); spGroup.add(leg);
+        const end = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 0.5), paintMat); end.position.set(s > 0 ? W*0.55 : -W*0.55, 0.48, 0); spGroup.add(end);
+      }
+    } else if (sp === 'active') {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(W * 1.12, 0.06, 0.48), trimMat);
+      blade.position.y = 0.58; blade.rotation.x = 0.18; spGroup.add(blade);
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(W * 1.1, 0.04, 0.2), paintMat);
+      flap.position.set(0, 0.64, -0.18); flap.rotation.x = 0.38; spGroup.add(flap);
+      for (const s of [-0.55, 0.55]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.6, 0.26), chromeMat); leg.position.set(s, 0.29, 0.05); leg.rotation.x = -0.15; spGroup.add(leg); }
+    }
+    bodyGroup.add(spGroup);
+  }
+  const plateTex = createPlateTexture(cfg.plate || 'APEX 01');
+  const plateMat = new THREE.MeshBasicMaterial({ map: plateTex });
+  const frontPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.16), plateMat);
+  frontPlate.position.set(0, -0.05, L * 0.482 + (cfg.frontBumper === 'race' ? 0.08 : 0.04)); bodyGroup.add(frontPlate);
+  const rearPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.16), plateMat);
+  rearPlate.position.set(0, -0.02, -L * 0.486); rearPlate.rotation.y = Math.PI; bodyGroup.add(rearPlate);
+  // Race number decals on doors & hood
+  if (cfg.raceNumber && cfg.numberDecalOwned) {
+    const numMat = new THREE.MeshBasicMaterial({ map: createNumberTexture(cfg.raceNumber), transparent: true });
+    const hoodNum = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), numMat);
+    hoodNum.rotation.x = -Math.PI/2 + 0.1; hoodNum.position.set(0, 0.38, L * 0.25); bodyGroup.add(hoodNum);
+    for (const s of [-1, 1]) {
+      const doorNum = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.72), numMat);
+      doorNum.position.set(s * (W * 0.505), 0.08, 0.05);
+      doorNum.rotation.y = s * Math.PI/2;
+      bodyGroup.add(doorNum);
+    }
+  }
+  // Racing stripes / Stickers
+  if (cfg.decal === 'stripes') {
+    const stMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.2 });
+    for (const x of [-0.18, 0.18]) {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, L * 0.34), stMat);
+      sh.position.set(x, 0.37, L * 0.26); sh.rotation.x = 0.1; bodyGroup.add(sh);
+      const sr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, cabLen * 0.86), stMat);
+      sr.position.set(x, 0.345 + carDef.roofH * 0.88, -0.18); bodyGroup.add(sr);
+    }
+  } else if (cfg.decal !== 'none' && (cfg.decal === 'number' ? cfg.numberDecalOwned : (!['cyber','retro','stealth','sakura','arctic','inferno','military','royal','sponsor'].includes(cfg.decal) || cfg.paidLiveryOwned))) {
+    const stickerLabels = {
+      apex: 'APEX RACING', turbo: 'TURBO DRIFT', rally: 'RALLY TEAM',
+      lightning: 'VOLT', flames: 'BURNOUT', carbon: 'CARBON',
+      number: 'RACE ' + (cfg.raceNumber || '0'), warning: 'CAUTION', checkered: 'CHECKER',
+      neon: 'NIGHT RUN', shark: 'SHARK', skull: 'SKULL RACING', cyber: 'CYBER CIRCUIT', retro: 'RETRO RACING', stealth: 'STEALTH', sakura: 'SAKURA DRIFT', arctic: 'ARCTIC STORM', inferno: 'INFERNO', military: 'URBAN CAMO', royal: 'ROYAL GOLD', sponsor: 'PRO SERIES'
+    };
+    const label = stickerLabels[cfg.decal] || 'RACING';
+    const stickerCanvas = document.createElement('canvas');
+    stickerCanvas.width = 512; stickerCanvas.height = 128;
+    const ctx = stickerCanvas.getContext('2d');
+    const palettes = {
+      apex: ['#f8fafc','#dc2626'], turbo: ['#facc15','#111827'],
+      rally: ['#ffffff','#2563eb'], lightning: ['#fef08a','#1d4ed8'],
+      flames: ['#fdba74','#b91c1c'], carbon: ['#e5e7eb','#374151'],
+      number: ['#ffffff','#111827'], warning: ['#fef08a','#991b1b'],
+      checkered: ['#ffffff','#111827'], neon: ['#67e8f9','#164e63'],
+      shark: ['#bae6fd','#0f172a'], skull: ['#f8fafc','#7f1d1d'], cyber: ['#67e8f9','#312e81'], retro: ['#fef3c7','#9a3412'], stealth: ['#cbd5e1','#111827'], sakura: ['#fbcfe8','#831843'], arctic: ['#e0f2fe','#075985'], inferno: ['#fed7aa','#7f1d1d'], military: ['#d9f99d','#365314'], royal: ['#fde68a','#713f12'], sponsor: ['#ffffff','#1d4ed8']
+    };
+    const palette = palettes[cfg.decal] || ['#ffffff','#111827'];
+    ctx.fillStyle = palette[1]; ctx.fillRect(0,0,512,128);
+    if (cfg.decal === 'checkered') {
+      for (let y=0;y<4;y++) for(let x=0;x<16;x++) if((x+y)%2===0){ctx.fillStyle='#fff';ctx.fillRect(x*32,y*32,32,32);}
+    } else {
+      ctx.fillStyle = palette[0]; ctx.font = '900 64px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(label,256,66);
+      if (cfg.decal === 'lightning') { ctx.beginPath(); ctx.moveTo(28,18);ctx.lineTo(5,75);ctx.lineTo(35,75);ctx.lineTo(20,112);ctx.lineTo(72,52);ctx.lineTo(43,52);ctx.closePath();ctx.fill(); }
+      if (cfg.decal === 'flames') { ctx.fillStyle='#f97316';ctx.beginPath();ctx.moveTo(12,118);ctx.quadraticCurveTo(0,60,48,8);ctx.quadraticCurveTo(40,72,94,48);ctx.quadraticCurveTo(80,100,12,118);ctx.fill(); }
+    }
+    const stickerTex = new THREE.CanvasTexture(stickerCanvas); stickerTex.needsUpdate = true;
+    const stickerMat = new THREE.MeshBasicMaterial({ map: stickerTex, side: THREE.DoubleSide });
+    const hoodSticker = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.52, 0.28), stickerMat);
+    hoodSticker.position.set(0, 0.39, L * 0.31); hoodSticker.rotation.x = -Math.PI/2 + 0.08; bodyGroup.add(hoodSticker);
+    for (const side of [-1,1]) {
+      const sideSticker = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.26), stickerMat);
+      sideSticker.position.set(side * (W * 0.505), -0.04, -0.48);
+      sideSticker.rotation.y = side * Math.PI/2; bodyGroup.add(sideSticker);
+    }
+  }
+  const wheelPivot = new THREE.Group(); wheelPivot.position.set(-0.38, 0.36, 0.32);
+  const steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.024, 8, 20), trimMat);
+  wheelPivot.add(steerWheel); bodyGroup.add(wheelPivot);
+  const wheels = [];
+  const wheelRadius = 0.36;
+  const wPositions = [
+    { x: -W * 0.49, z:  carDef.wheelBase * 0.5, front: true },
+    { x:  W * 0.49, z:  carDef.wheelBase * 0.5, front: true },
+    { x: -W * 0.49, z: -carDef.wheelBase * 0.5, front: false },
+    { x:  W * 0.49, z: -carDef.wheelBase * 0.5, front: false }
+  ];
+  wPositions.forEach(p => {
+    const steerPivot = new THREE.Group(); steerPivot.position.set(p.x, wheelRadius, p.z);
+    const spinGroup = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius, wheelRadius, 0.3, 20), tireMat);
+    tire.rotation.z = Math.PI/2; tire.castShadow = true; spinGroup.add(tire);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius * 0.65, wheelRadius * 0.65, 0.31, 12), rimMat);
+    rim.rotation.z = Math.PI/2; spinGroup.add(rim);
+    steerPivot.add(spinGroup); root.add(steerPivot);
+    wheels.push({ steerPivot, spinGroup, front: p.front });
+  });
+  return { root, bodyGroup, wheels, brakeMat, steerWheel: wheelPivot };
+}
+
+let activeTrack = null;
+function buildTrack(trackDef) {
+  while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
+  const pts = trackDef.points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+  const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
+  const segs = 260, width = trackDef.roadWidth;
+  const gGeo = new THREE.PlaneGeometry(1400, 1400, 72, 72);
+  gGeo.rotateX(-Math.PI/2);
+  const gPos = gGeo.attributes.position;
+  const denseSamples = [];
+  for (let j = 0; j < segs; j += 2) {
+    denseSamples.push(curve.getPointAt(j / segs));
+  }
+  function getTerrainY(gx, gz) {
+    let minD = Infinity, nearY = -0.5;
+    for (let j = 0; j < denseSamples.length; j++) {
+      const dx = gx - denseSamples[j].x, dz = gz - denseSamples[j].z;
+      const d2 = dx*dx + dz*dz;
+      if (d2 < minD) { minD = d2; nearY = denseSamples[j].y; }
+    }
+    const dist = Math.sqrt(minD);
+    if (dist < 22) return nearY - 0.85;
+    if (dist < 38) {
+      const blend = (dist - 22) / 16;
+      return nearY - 0.85 + blend * 0.45;
+    }
+    const hill = Math.sin(gx * 0.012) * Math.cos(gz * 0.012) * Math.min(28, (dist - 38) * 0.12);
+    return nearY - 0.40 + hill;
+  }
+  for (let i = 0; i < gPos.count; i++) {
+    const gx = gPos.getX(i), gz = gPos.getZ(i);
+    gPos.setY(i, getTerrainY(gx, gz));
+  }
+  gGeo.computeVertexNormals();
+  const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ map: createGrassTexture(trackDef.groundColor), roughness: 0.96 }));
+  ground.receiveShadow = true; worldGroup.add(ground);
+
+  const mtnMat = new THREE.MeshStandardMaterial({ color: trackDef.id === 'spa' ? 0x4b5d52 : trackDef.id === 'suzuka' ? 0x566875 : 0x3f5446, roughness: 0.95 });
+  const mtnSnowMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+  const mtnCount = 26;
+  for (let i = 0; i < mtnCount; i++) {
+    const ang = (i / mtnCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
+    const rad = 430 + Math.random() * 140;
+    const h = 65 + Math.random() * 95;
+    const r = 60 + Math.random() * 55;
+    const mtn = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mtnMat);
+    mtn.position.set(Math.cos(ang) * rad, h * 0.42 - 8, Math.sin(ang) * rad);
+    mtn.rotation.y = Math.random() * Math.PI;
+    worldGroup.add(mtn);
+    if (h > 115) {
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.34, h * 0.34, 7), mtnSnowMat);
+      cap.position.set(mtn.position.x, mtn.position.y + h * 0.33, mtn.position.z);
+      cap.rotation.y = mtn.rotation.y;
+      worldGroup.add(cap);
+    }
+  }
+  const roadVerts = [], roadUvs = [], roadIdx = [];
+  const railLeftVerts = [], railRightVerts = [], railIdx = [];
+  const curbGeo = new THREE.BoxGeometry(1.0, 0.10, 4.6);
+  const concreteGeo = new THREE.BoxGeometry(2.25, 0.16, 5.8);
+  const curbBlkMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.65 });
+  const curbWhtMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.6 });
+  const postGeo = new THREE.BoxGeometry(0.22, 1.35, 0.22);
+  const railUvs = [];
+  const samples = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const p = curve.getPointAt(t);
+    const tan = curve.getTangentAt(t).normalize();
+    const right = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0,1,0)).normalize();
+    samples.push({ t, p, tan, right });
+    const leftP = p.clone().addScaledVector(right, -width * 0.5);
+    const rightP = p.clone().addScaledVector(right, width * 0.5);
+    roadVerts.push(leftP.x, leftP.y + 0.08, leftP.z, rightP.x, rightP.y + 0.08, rightP.z);
+    roadUvs.push(0, i * 0.25, 1, i * 0.25);
+    const rl = p.clone().addScaledVector(right, -(width * 0.5 + 1.5));
+    const rr = p.clone().addScaledVector(right, (width * 0.5 + 1.5));
+    railLeftVerts.push(rl.x, rl.y + 0.52, rl.z, rl.x, rl.y + 1.22, rl.z);
+    railRightVerts.push(rr.x, rr.y + 0.52, rr.z, rr.x, rr.y + 1.22, rr.z);
+    railUvs.push(i / segs, 0, i / segs, 1);
+    if (i < segs) {
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      roadIdx.push(a, c, b, b, c, d);
+      railIdx.push(a, b, c, b, d, c);
+    }
+    if (i < segs) {
+      const m = (i % 2 === 0) ? curbBlkMat : curbWhtMat;
+      for (const s of [-1, 1]) {
+        const conc = new THREE.Mesh(concreteGeo, concreteMat);
+        conc.position.copy(p).addScaledVector(right, s * (width * 0.5 + 0.68)); conc.position.y += 0.02;
+        conc.lookAt(conc.position.clone().add(tan)); worldGroup.add(conc);
+        const cm = new THREE.Mesh(curbGeo, m);
+        cm.position.copy(p).addScaledVector(right, s * (width * 0.5 + 0.52)); cm.position.y += 0.055;
+        cm.lookAt(cm.position.clone().add(tan)); worldGroup.add(cm);
+      }
+    }
+    if (i < segs && i % 3 === 0) {
+      for (const s of [-1, 1]) {
+        const post = new THREE.Mesh(postGeo, postMat);
+        post.position.copy(p).addScaledVector(right, s * (width * 0.5 + 1.62)); post.position.y += 0.62;
+        post.castShadow = true;
+        worldGroup.add(post);
+      }
+    }
+  }
+  const roadGeo = new THREE.BufferGeometry();
+  roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadVerts, 3));
+  roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUvs, 2));
+  roadGeo.setIndex(roadIdx); roadGeo.computeVertexNormals();
+  const roadMesh = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.78, side: THREE.DoubleSide }));
+  roadMesh.receiveShadow = true; worldGroup.add(roadMesh);
+  const railMat = new THREE.MeshStandardMaterial({ map: createGuardrailTexture(), metalness: 0.6, roughness: 0.38, side: THREE.DoubleSide });
+  [railLeftVerts, railRightVerts].forEach(verts => {
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    rg.setAttribute('uv', new THREE.Float32BufferAttribute(railUvs, 2));
+    rg.setIndex(railIdx); rg.computeVertexNormals();
+    const rm = new THREE.Mesh(rg, railMat); rm.castShadow = true; rm.receiveShadow = true; worldGroup.add(rm);
+  });
+
+  // Visible CHECKPOINT mini-gantries around the track
+  const cpMat = new THREE.MeshBasicMaterial({ map: createBannerTexture('CHECKPOINT', '#0284c7') });
+  const cpPillarMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.4 });
+  const cpIndices = [
+    Math.floor(segs * 0.125), Math.floor(segs * 0.25), Math.floor(segs * 0.375),
+    Math.floor(segs * 0.5),   Math.floor(segs * 0.625), Math.floor(segs * 0.75),
+    Math.floor(segs * 0.875)
+  ];
+  const checkpoints = [];
+  cpIndices.forEach((ci) => {
+    const cs = samples[ci];
+    const cpG = new THREE.Group(); cpG.position.copy(cs.p); cpG.lookAt(cs.p.clone().add(cs.tan));
+    for (const s of [-1, 1]) {
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), cpPillarMat);
+      pil.position.set(s * (width * 0.5 + 1.5), 3.1, 0); pil.castShadow = true; cpG.add(pil);
+    }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(width + 3.6, 1.35, 0.6), cpMat);
+    bar.position.set(0, 5.9, 0); bar.castShadow = true; cpG.add(bar);
+    worldGroup.add(cpG);
+    checkpoints.push(cs);
+  });
+  const dirtMat = new THREE.MeshStandardMaterial({ color: 0x6b5842, roughness: 1.0, transparent: true, opacity: 0.78 });
+  for (let i = 4; i < segs; i += 7) {
+    const sm = samples[i];
+    const side = Math.random() > 0.5 ? 1 : -1;
+    const patch = new THREE.Mesh(new THREE.CircleGeometry(1.4 + Math.random()*1.8, 9), dirtMat);
+    patch.rotation.x = -Math.PI/2;
+    patch.position.copy(sm.p).addScaledVector(sm.right, side * (width * 0.5 + 1.8));
+    patch.position.y += 0.03;
+    worldGroup.add(patch);
+  }
+
+  const skirtMat = new THREE.MeshStandardMaterial({ color: 0x4b5543, roughness: 1.0, side: THREE.DoubleSide });
+  const skVerts = [], skIdx = [];
+  for (let i = 0; i <= segs; i++) {
+    const sm = samples[i];
+    const lp = sm.p.clone().addScaledVector(sm.right, -(width * 0.5 + 1.2));
+    const rp = sm.p.clone().addScaledVector(sm.right,  (width * 0.5 + 1.2));
+    skVerts.push(lp.x, lp.y + 0.02, lp.z, lp.x, lp.y - 8, lp.z);
+    skVerts.push(rp.x, rp.y + 0.02, rp.z, rp.x, rp.y - 8, rp.z);
+    if (i < segs) {
+      const a = i * 4, b = a + 1, c = a + 4, d = a + 5;
+      skIdx.push(a, c, b, b, c, d);
+      const e = a + 2, f = a + 3, g = a + 6, h = a + 7;
+      skIdx.push(e, f, g, f, h, g);
+    }
+  }
+  const skGeo = new THREE.BufferGeometry();
+  skGeo.setAttribute('position', new THREE.Float32BufferAttribute(skVerts, 3));
+  skGeo.setIndex(skIdx); skGeo.computeVertexNormals();
+  worldGroup.add(new THREE.Mesh(skGeo, skirtMat));
+
+  const s0 = samples[0];
+  const sfDecal = new THREE.Mesh(new THREE.PlaneGeometry(width, 5.2), new THREE.MeshBasicMaterial({ map: createStartFinishTexture('START / FINISH') }));
+  sfDecal.rotation.x = -Math.PI/2;
+  sfDecal.position.copy(s0.p); sfDecal.position.y += 0.08;
+  sfDecal.rotation.z = Math.atan2(s0.tan.x, s0.tan.z);
+  worldGroup.add(sfDecal);
+
+  const gantry = new THREE.Group(); gantry.position.copy(s0.p); gantry.lookAt(s0.p.clone().add(s0.tan));
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 });
+  const startBannerMat = new THREE.MeshBasicMaterial({ map: createBannerTexture('START / FINISH', '#dc2626') });
+  for (const s of [-1, 1]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.1, 8.8, 1.1), pillarMat);
+    pil.position.set(s * (width * 0.5 + 1.8), 4.4, 0); pil.castShadow = true; gantry.add(pil);
+  }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(width + 4.8, 2.0, 1.0), startBannerMat);
+  bar.position.set(0, 8.3, 0); bar.castShadow = true; gantry.add(bar); worldGroup.add(gantry);
+
+  const standMat = new THREE.MeshStandardMaterial({ color: 0x3f4c5e, roughness: 0.78 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+  const crowdColors = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf97316, 0xf8fafc, 0xa855f7];
+  const headGeo = new THREE.SphereGeometry(0.18, 6, 6);
+  const bodyGeo = new THREE.CylinderGeometry(0.16, 0.22, 0.55, 6);
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.8 });
+
+  for (const side of [-1, 1]) {
+    const sg = new THREE.Group();
+    sg.position.copy(s0.p).addScaledVector(s0.right, side * (width * 0.5 + 13)).addScaledVector(s0.tan, 12);
+    sg.lookAt(sg.position.clone().add(s0.tan));
+
+    for (let row = 0; row < 4; row++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1 + row * 1.1, 38), standMat);
+      step.position.set(side * (row * 2.1 - 3.0), (1.1 + row * 1.1) * 0.5 - 0.5, 0);
+      step.castShadow = true; step.receiveShadow = true;
+      sg.add(step);
+
+      const fanCount = 16;
+      for (let f = 0; f < fanCount; f++) {
+        if (Math.random() < 0.22) continue;
+        const z = -16.5 + f * 2.2 + (Math.random() - 0.5) * 0.5;
+        const x = step.position.x + (Math.random() - 0.5) * 0.4;
+        const y = (1.1 + row * 1.1) - 0.5;
+        const shirt = new THREE.MeshStandardMaterial({ color: crowdColors[Math.floor(Math.random()*crowdColors.length)], roughness: 0.85 });
+        const torso = new THREE.Mesh(bodyGeo, shirt);
+        torso.position.set(x, y + 0.28, z);
+        const head = new THREE.Mesh(headGeo, skinMat);
+        head.position.set(x, y + 0.72, z);
+        sg.add(torso, head);
+      }
+    }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.7, 40), roofMat);
+    roof.position.set(side * 0.4, 7.6, 0);
+    roof.castShadow = true; sg.add(roof);
+    worldGroup.add(sg);
+  }
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+  const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1e5225, roughness: 0.85 });
+  const trunkGeo = new THREE.CylinderGeometry(0.4, 0.55, 4.2, 6);
+  const foliageGeo = new THREE.ConeGeometry(2.8, 7.5, 7);
+  const colliders = [];
+  for (let i = 0; i < segs; i += 3) {
+    const sm = samples[i];
+    for (const s of [-1, 1]) {
+      if (Math.random() > 0.65 * trackDef.treeDensity) continue;
+      const dist = width * 0.5 + 7 + Math.random() * 24;
+      const pos = sm.p.clone().addScaledVector(sm.right, s * dist);
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 2.1; trunk.castShadow = true;
+      const top = new THREE.Mesh(foliageGeo, foliageMat); top.position.y = 6.2; top.castShadow = true;
+      const treeY = getTerrainY(pos.x, pos.z);
+      tree.add(trunk, top); tree.position.set(pos.x, treeY - 0.25, pos.z); worldGroup.add(tree);
+      colliders.push({ x: pos.x, z: pos.z, r: 1.4 });
+    }
+  }
+  activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, length: curve.getLength() };
+}
+
+let Mode = 'menu';
+let playerCar = null, aiCars = [], cameraMode = 0;
+const CAM_NAMES = ['Третье лицо', 'Капот', 'Салон', 'Свободная внешняя'];
+const keys = {};
+let raceCfg = { laps: 3, diff: 'medium', weather: 'clear' };
+let raceTimer = 0, lapTimer = 0, currentLap = 1, bestLap = Infinity, checkpointPassed = false;
+let wrongWayTimer = 0, lastCheckpointIdx = 0;
+let lastTime = 0, gYaw = 0.7, gPitch = 0.25, gDist = 7.4, gDragging = false, gLastX = 0, gLastY = 0;
+
+function createPlayerEntity() {
+  if (playerCar && playerCar.mesh) scene.remove(playerCar.mesh.root);
+  const carDef = getCarDef();
+  const mesh = buildCarMesh(carDef, { ...Save, numberDecalOwned: !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('race_number_decal')), paidLiveryOwned: !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('livery_' + Save.decal)) });
+  scene.add(mesh.root);
+  playerCar = { mesh, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), speed: 0, steer: 0, wheelSpin: 0, pitch: 0, roll: 0, boost: 1.0, gear: 1, rpm: 0.15, lap: 1, totalProgress: 0, lastT: 0 };
+}
+function createAIEntities() {
+  aiCars.forEach(a => scene.remove(a.mesh.root)); aiCars = [];
+  const diffMul = raceCfg.diff === 'hard' ? 1.05 : raceCfg.diff === 'easy' ? 0.78 : 0.92;
+  const profiles = [
+    { name: 'Viper AI (Агрессор)',   color: '#0ea5e9', plate: 'VIPER',  style: 'aggressive', baseSpeed: 50, preferredLane: -2.8, steerGain: 4.8, mass: 1.05, weave: 0.45 },
+    { name: 'Falcon AI (Снайпер)',   color: '#facc15', plate: 'FALCON', style: 'smooth',     baseSpeed: 48, preferredLane:  0.0, steerGain: 6.2, mass: 0.95, weave: 0.12 },
+    { name: 'Kronos AI (Дрифтер)',   color: '#22c55e', plate: 'KRONOS', style: 'drifter',    baseSpeed: 47, preferredLane:  3.0, steerGain: 3.9, mass: 1.15, weave: 0.65 }
+  ];
+  for (let i = 0; i < profiles.length; i++) {
+    const prof = profiles[i];
+    const def = CARS[i % CARS.length];
+    const mesh = buildCarMesh(def, { bodyColor: prof.color, rimColor: '#cbd5e1', spoiler: 'gt', plate: prof.plate });
+    scene.add(mesh.root);
+    const startIdx = Math.max(0, activeTrack.samples.length - 4 - i * 3);
+    const sm = activeTrack.samples[startIdx];
+    const p = sm.p.clone().addScaledVector(sm.right, prof.preferredLane);
+    const yaw = Math.atan2(sm.tan.x, sm.tan.z);
+    aiCars.push({
+      name: prof.name, style: prof.style, mesh, pos: p, yaw,
+      vel: new THREE.Vector3(), angVel: 0, speed: 0,
+      t: startIdx / activeTrack.samples.length,
+      lane: prof.preferredLane, preferredLane: prof.preferredLane,
+      steerGain: prof.steerGain, mass: prof.mass, weave: prof.weave,
+      targetSpeed: prof.baseSpeed * diffMul,
+      lap: 1, totalProgress: 0, lastT: startIdx / activeTrack.samples.length,
+      stunTimer: 0, trackIndex: startIdx, weavePhase: Math.random() * Math.PI * 2
+    });
+    mesh.root.position.copy(p); mesh.root.rotation.y = yaw;
+  }
+}
+function findClosestSample(pos) {
+  let bestIdx = 0, bestD = Infinity;
+  const arr = activeTrack.samples;
+  for (let i = 0; i < arr.length; i++) {
+    const dx = pos.x - arr[i].p.x, dz = pos.z - arr[i].p.z;
+    const d = dx*dx + dz*dz;
+    if (d < bestD) { bestD = d; bestIdx = i; }
+  }
+  return { idx: bestIdx, sample: arr[bestIdx], distSq: bestD };
+}
+function resetPlayerToTrack() {
+  if (!activeTrack || !playerCar) return;
+  const cl = findClosestSample(playerCar.pos);
+  playerCar.pos.copy(cl.sample.p); playerCar.pos.y += 0.1;
+  playerCar.yaw = Math.atan2(cl.sample.tan.x, cl.sample.tan.z);
+  playerCar.vel.set(0,0,0); playerCar.speed = 0;
+  toast('Автомобиль возвращён на трассу');
+}
+function updatePlayerPhysics(dt) {
+  if (!playerCar || !activeTrack) return;
+  const st = getCarStats();
+  const rainMul = raceCfg.weather === 'rain' ? 0.82 : 1.0;
+  const throttle = (keys['KeyW'] || keys['ArrowUp']) ? 1 : 0;
+  const brake    = (keys['KeyS'] || keys['ArrowDown']) ? 1 : 0;
+  const left     = (keys['KeyA'] || keys['ArrowLeft']) ? 1 : 0;
+  const right    = (keys['KeyD'] || keys['ArrowRight']) ? 1 : 0;
+  const handbrake = keys['Space'] ? 1 : 0;
+  const boostKey  = (keys['ShiftLeft'] || keys['ShiftRight']) ? 1 : 0;
+  const targetSteer = (left - right) * 0.55;
+  playerCar.steer += (targetSteer - playerCar.steer) * Math.min(1, dt * 10);
+  let boostMul = 1.0;
+  if (boostKey && throttle && playerCar.boost > 0.02) { boostMul = 1.38; playerCar.boost = Math.max(0, playerCar.boost - dt * 0.28); }
+  else { playerCar.boost = Math.min(1, playerCar.boost + dt * 0.09); }
+  const fwd = new THREE.Vector3(Math.sin(playerCar.yaw), 0, Math.cos(playerCar.yaw));
+  const rgt = new THREE.Vector3(fwd.z, 0, -fwd.x);
+  let fwdSpeed = playerCar.vel.dot(fwd), latSpeed = playerCar.vel.dot(rgt);
+  const maxMs = (st.topSpeed / 3.6) * boostMul;
+  let accelForce = 0;
+  if (throttle) accelForce += st.accel * boostMul;
+  if (brake) accelForce -= fwdSpeed > 1 ? 26 : 12;
+  if (handbrake) accelForce -= Math.sign(fwdSpeed) * 7;
+  accelForce -= fwdSpeed * Math.abs(fwdSpeed) * 0.0042;
+  fwdSpeed += accelForce * dt;
+  if (fwdSpeed > maxMs) fwdSpeed = maxMs;
+  if (fwdSpeed < -18) fwdSpeed = -18;
+  if (!throttle && !brake && Math.abs(fwdSpeed) < 0.25) fwdSpeed = 0;
+  const speedFactor = Math.min(1, Math.abs(fwdSpeed) / 10);
+  const turnSign = fwdSpeed >= -0.1 ? 1 : -1;
+  // Softer tire response allows controllable slip.
+  const baseGrip = st.grip * rainMul * 0.78;
+  // Handbrake locks the rear axle; front steering remains effective.
+  const gripFactor = baseGrip * (handbrake ? 0.24 : 1.0);
+  const driftYawAssist = handbrake ? 1.42 : (Math.abs(latSpeed) > 2.2 ? 1.12 : 1.0);
+  playerCar.yaw += playerCar.steer * 2.65 * speedFactor * turnSign * (Save.drivetrain === 'FWD' ? 0.94 : 1.06) * driftYawAssist * dt;
+  latSpeed *= Math.max(0, 1 - gripFactor * (handbrake ? 2.1 : 3.65) * dt);
+  const newFwd = new THREE.Vector3(Math.sin(playerCar.yaw), 0, Math.cos(playerCar.yaw));
+  const newRgt = new THREE.Vector3(newFwd.z, 0, -newFwd.x);
+  playerCar.vel.copy(newFwd).multiplyScalar(fwdSpeed).addScaledVector(newRgt, latSpeed);
+  playerCar.pos.addScaledVector(playerCar.vel, dt);
+  playerCar.speed = fwdSpeed;
+  const cl = findClosestSample(playerCar.pos);
+  const rel = playerCar.pos.clone().sub(cl.sample.p);
+  const lateralOffset = rel.dot(cl.sample.right);
+  const maxLat = activeTrack.width * 0.5 + 0.3;
+  if (Math.abs(lateralOffset) > maxLat) {
+    playerCar.pos.addScaledVector(cl.sample.right, -Math.sign(lateralOffset) * (Math.abs(lateralOffset) - maxLat));
+    // Soft track edge: progressively bleed speed instead of a sticky-wall stop.
+    playerCar.vel.multiplyScalar(0.94);
+    const edgeNormalSpeed = playerCar.vel.dot(cl.sample.right);
+    playerCar.vel.addScaledVector(cl.sample.right, -edgeNormalSpeed * 0.42);
+    Sound.crash(Math.abs(fwdSpeed) / 60);
+  }
+  playerCar.pos.y += (cl.sample.p.y - playerCar.pos.y) * Math.min(1, dt * 16);
+  for (const col of activeTrack.colliders) {
+    const dx = playerCar.pos.x - col.x, dz = playerCar.pos.z - col.z;
+    const minDist = col.r + 1.25;
+    if (dx*dx + dz*dz < minDist*minDist) {
+      const dist = Math.sqrt(dx*dx + dz*dz) || 1;
+      playerCar.pos.x = col.x + (dx/dist)*minDist;
+      playerCar.pos.z = col.z + (dz/dist)*minDist;
+      playerCar.vel.multiplyScalar(0.5);
+      Sound.crash(0.8);
+    }
+  }
+  for (const ai of aiCars) {
+    const dx = playerCar.pos.x - ai.pos.x, dz = playerCar.pos.z - ai.pos.z;
+    const minD = 2.65;
+    if (dx*dx + dz*dz < minD*minD) {
+      const dist = Math.sqrt(dx*dx + dz*dz) || 0.001;
+      const nx = dx / dist, nz = dz / dist;
+      const overlap = minD - dist;
+      // Separate both cars
+      playerCar.pos.x += nx * overlap * 0.45;
+      playerCar.pos.z += nz * overlap * 0.45;
+      ai.pos.x -= nx * overlap * 0.55;
+      ai.pos.z -= nz * overlap * 0.55;
+      // Momentum transfer impulse
+      const rvx = playerCar.vel.x - ai.vel.x;
+      const rvz = playerCar.vel.z - ai.vel.z;
+      const relNormal = rvx * nx + rvz * nz;
+      if (relNormal < 0) {
+        const pMass = 1.35; // Player now has solid weight!
+        const aMass = ai.mass || 1.05;
+        const invSum = 1 / (pMass + aMass);
+        const j = -1.05 * relNormal;
+        playerCar.vel.x += nx * j * (aMass * invSum);
+        playerCar.vel.z += nz * j * (aMass * invSum);
+        ai.vel.x -= nx * j * (pMass * invSum);
+        ai.vel.z -= nz * j * (pMass * invSum);
+        const impactStrength = Math.abs(relNormal);
+        if (impactStrength > 5.0) {
+          playerCar.yaw += (Math.random() > 0.5 ? 1 : -1) * Math.min(0.09, impactStrength * 0.003);
+          ai.angVel += (Math.random() > 0.5 ? 1 : -1) * Math.min(1.6, impactStrength * 0.06);
+          ai.stunTimer = Math.min(0.35, 0.1 + impactStrength * 0.015);
+        }
+        Sound.crash(Math.min(1, impactStrength / 28));
+      }
+    }
+  }
+  const susp = Save.suspStiff || 1.0;
+  playerCar.pitch += ((throttle ? -0.032 : brake ? 0.042 : 0) / susp - playerCar.pitch) * Math.min(1, dt * 8);
+  playerCar.roll  += ((playerCar.steer * Math.min(1, Math.abs(fwdSpeed)/22) * 0.065) / susp - playerCar.roll) * Math.min(1, dt * 8);
+  playerCar.wheelSpin += fwdSpeed * dt * 2.6;
+  const m = playerCar.mesh;
+  m.root.position.copy(playerCar.pos); m.root.rotation.y = playerCar.yaw;
+  m.bodyGroup.rotation.x = playerCar.pitch; m.bodyGroup.rotation.z = playerCar.roll;
+  m.brakeMat.emissiveIntensity = (brake || handbrake) ? 3.0 : 0.8;
+  m.steerWheel.rotation.z = playerCar.steer * 1.4;
+  m.wheels.forEach(w => { w.spinGroup.rotation.x = (!w.front && handbrake) ? playerCar.wheelSpin * 0.035 : playerCar.wheelSpin; if (w.front) w.steerPivot.rotation.y = playerCar.steer; });
+  const kmh = Math.abs(fwdSpeed * 3.6);
+  const newGear = fwdSpeed < -0.5 ? 'R' : kmh < 35 ? 1 : kmh < 78 ? 2 : kmh < 128 ? 3 : kmh < 185 ? 4 : kmh < 250 ? 5 : 6;
+  if (newGear !== playerCar.gear && Mode === 'racing') Sound.shift();
+  playerCar.gear = newGear;
+  const maxForGear = newGear === 1 ? 45 : newGear === 2 ? 90 : newGear === 3 ? 140 : newGear === 4 ? 200 : newGear === 5 ? 265 : st.topSpeed;
+  playerCar.rpm = Math.min(1, Math.max(0.18, kmh / maxForGear));
+  Sound.updateEngine(playerCar.rpm, Mode === 'racing', Math.min(1, Math.abs(latSpeed) / 8 + (handbrake && kmh > 25 ? 0.8 : 0)));
+  const curT = cl.sample.t;
+  // Track last passed checkpoint for wrong-way teleport
+  if (activeTrack.checkpoints) {
+    activeTrack.checkpoints.forEach((cp, idx) => {
+      if (Math.abs(curT - cp.t) < 0.03) lastCheckpointIdx = idx;
+    });
+  }
+  // WRONG WAY detection & auto-teleport
+  const dotTan = fwd.dot(cl.sample.tan);
+  const wwBanner = document.getElementById('wrong-way-banner');
+  const wwSub = document.getElementById('wrong-way-sub');
+  if (Mode === 'racing' && dotTan < -0.35 && fwdSpeed > 2.5) {
+    wrongWayTimer += dt;
+    if (wwBanner) wwBanner.classList.remove('hidden');
+    const leftSec = Math.max(0, 3.2 - wrongWayTimer).toFixed(1);
+    if (wwSub) wwSub.textContent = `РАЗВЕРНИТЕСЬ! Телепорт через ${leftSec} с`;
+    if (wrongWayTimer >= 3.2) {
+      const targetCp = (activeTrack.checkpoints && activeTrack.checkpoints[lastCheckpointIdx]) ? activeTrack.checkpoints[lastCheckpointIdx] : activeTrack.samples[0];
+      playerCar.pos.copy(targetCp.p); playerCar.pos.y += 0.1;
+      playerCar.yaw = Math.atan2(targetCp.tan.x, targetCp.tan.z);
+      playerCar.vel.set(0,0,0); playerCar.speed = 0;
+      wrongWayTimer = 0;
+      if (wwBanner) wwBanner.classList.add('hidden');
+      toast('Телепортация на чекпоинт!');
+    }
+  } else {
+    wrongWayTimer = Math.max(0, wrongWayTimer - dt * 2);
+    if (wwBanner) wwBanner.classList.add('hidden');
+  }
+  if (curT > 0.42 && curT < 0.62) checkpointPassed = true;
+  if (playerCar.lastT > 0.85 && curT < 0.15 && checkpointPassed) {
+    checkpointPassed = false;
+    if (lapTimer < bestLap) {
+      bestLap = lapTimer;
+      const tid = activeTrack.def.id;
+      if (!Save.bestTimes[tid] || bestLap < Save.bestTimes[tid]) { Save.bestTimes[tid] = bestLap; persistSave(); }
+    }
+    if (currentLap >= raceCfg.laps) finishRace();
+    else { currentLap++; lapTimer = 0; toast(`КРУГ ${currentLap} / ${raceCfg.laps}`); Sound.beep(880, 0.22); }
+  }
+  playerCar.lastT = curT; playerCar.totalProgress = (currentLap - 1) + curT;
+}
+function updateAI(dt) {
+  if (!activeTrack || Mode !== 'racing') return;
+  const samples = activeTrack.samples;
+  const count = samples.length;
+  const nowSec = performance.now() * 0.001;
+  const wrap = n => (n % count + count) % count;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  // Search near the bot's previous position on the racing line. A global nearest-point
+  // search can snap to another section of a hairpin or a nearby crossing.
+  function findLocalTrackIndex(pos, previous) {
+    let best = wrap(previous || 0), bestScore = Infinity;
+    const back = 10, ahead = 115;
+    for (let off = -back; off <= ahead; off++) {
+      const idx = wrap(previous + off);
+      const p = samples[idx].p;
+      const dx = pos.x - p.x, dz = pos.z - p.z;
+      const distanceSq = dx * dx + dz * dz;
+      const progressPenalty = off < -2 ? 7 + Math.abs(off) * 0.7 : 0;
+      const score = distanceSq + progressPenalty;
+      if (score < bestScore) { bestScore = score; best = idx; }
+    }
+    return { idx: best, sample: samples[best], distSq: bestScore };
+  }
+
+  for (let i = 0; i < aiCars.length; i++) {
+    const ai = aiCars[i];
+    const cl = findLocalTrackIndex(ai.pos, ai.trackIndex);
+    ai.trackIndex = cl.idx;
+    const curT = cl.idx / count;
+    if (ai.lastT > 0.85 && curT < 0.15) ai.lap++;
+    ai.lastT = curT;
+    ai.t = curT;
+    ai.totalProgress = (ai.lap - 1) + curT;
+
+    const fwd = new THREE.Vector3(Math.sin(ai.yaw), 0, Math.cos(ai.yaw));
+    const rgt = new THREE.Vector3(fwd.z, 0, -fwd.x);
+    const speedNow = Math.max(0, ai.vel.dot(fwd));
+    const lookAhead = Math.round(clamp(9 + speedNow * 0.48, 10, 27));
+    const targetSample = samples[wrap(cl.idx + lookAhead)];
+    const nearSample = samples[wrap(cl.idx + Math.max(2, Math.round(lookAhead * 0.45)))];
+    const farSample = samples[wrap(cl.idx + Math.min(count - 1, lookAhead + 12))];
+
+    // Read the bend from the track itself, then slow down before entering it.
+    const bendDot = clamp(nearSample.tan.dot(farSample.tan), -1, 1);
+    const bendAngle = Math.acos(bendDot);
+    const cornerFactor = clamp(1 - bendAngle * 0.62, 0.58, 1);
+    let targetLane = ai.preferredLane + Math.sin(nowSec * 0.55 + ai.weavePhase) * ai.weave;
+    const currentLateral = ai.pos.clone().sub(cl.sample.p).dot(cl.sample.right);
+    const safeEdge = activeTrack.width * 0.5 - 1.15;
+    targetLane = clamp(targetLane, -safeEdge, safeEdge);
+
+    // Avoid the player and other cars when they are directly ahead.
+    const targetObstacles = [playerCar, ...aiCars.filter(other => other !== ai)];
+    for (const obstacle of targetObstacles) {
+      if (!obstacle || !obstacle.pos) continue;
+      const rel = obstacle.pos.clone().sub(ai.pos);
+      const forwardGap = rel.dot(fwd);
+      const sideGap = rel.dot(rgt);
+      if (forwardGap > 0.5 && forwardGap < 13 && Math.abs(sideGap) < 3.2) {
+        const preferredAvoid = sideGap >= 0 ? -1 : 1;
+        targetLane += preferredAvoid * (3.4 - Math.abs(sideGap)) * (1 - forwardGap / 17);
+      }
+    }
+    targetLane = clamp(targetLane, -safeEdge, safeEdge);
+    const targetPoint = targetSample.p.clone().addScaledVector(targetSample.right, targetLane);
+    const toTarget = targetPoint.sub(ai.pos);
+    const desiredYaw = Math.atan2(toTarget.x, toTarget.z);
+    let diffYaw = desiredYaw - ai.yaw;
+    while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
+    while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
+
+    if (ai.stunTimer > 0) {
+      ai.stunTimer -= dt;
+      ai.yaw += ai.angVel * dt;
+      ai.angVel *= Math.max(0, 1 - 4.0 * dt);
+    } else {
+      const steeringRate = ai.style === 'smooth' ? 7.5 : 6.2;
+      ai.yaw += clamp(diffYaw, -1.15, 1.15) * Math.min(1, steeringRate * dt);
+      ai.angVel *= Math.max(0, 1 - 7.0 * dt);
+    }
+
+    const newFwd = new THREE.Vector3(Math.sin(ai.yaw), 0, Math.cos(ai.yaw));
+    const newRight = new THREE.Vector3(newFwd.z, 0, -newFwd.x);
+    let forwardSpeed = ai.vel.dot(newFwd);
+    let lateralSpeed = ai.vel.dot(newRight);
+    const baseAccel = ai.style === 'aggressive' ? 22 : 20;
+    const desiredSpeed = ai.targetSpeed * cornerFactor * (ai.stunTimer > 0 ? 0.55 : 1);
+    const speedError = desiredSpeed - Math.max(0, forwardSpeed);
+    forwardSpeed += clamp(speedError, -34, baseAccel) * dt;
+    forwardSpeed = clamp(forwardSpeed, -3, desiredSpeed + 1.5);
+    const grip = ai.style === 'drifter' ? 4.2 : ai.style === 'smooth' ? 7.2 : 5.8;
+    lateralSpeed *= Math.max(0, 1 - grip * dt);
+    ai.vel.copy(newFwd).multiplyScalar(forwardSpeed).addScaledVector(newRight, lateralSpeed);
+    ai.pos.addScaledVector(ai.vel, dt);
+    ai.speed = forwardSpeed;
+
+    // Keep cars on the asphalt, but do not teleport them sideways at the barrier.
+    const trackOffset = ai.pos.clone().sub(cl.sample.p).dot(cl.sample.right);
+    const maxLateral = activeTrack.width * 0.5 - 0.35;
+    if (Math.abs(trackOffset) > maxLateral) {
+      const correction = Math.sign(trackOffset) * (Math.abs(trackOffset) - maxLateral);
+      ai.pos.addScaledVector(cl.sample.right, -correction);
+      ai.vel.multiplyScalar(0.78);
+      ai.yaw += (Math.sign(trackOffset) > 0 ? -1 : 1) * Math.min(0.22, Math.abs(correction) * 0.035);
+    }
+    ai.pos.y += (cl.sample.p.y - ai.pos.y) * Math.min(1, dt * 14);
+    ai.mesh.root.position.copy(ai.pos);
+    ai.mesh.root.rotation.y = ai.yaw;
+    ai.mesh.wheels.forEach(w => w.spinGroup.rotation.x += forwardSpeed * dt * 2.5);
+  }
+
+  // Gentle collision separation prevents AI cars from becoming locked together.
+  for (let i = 0; i < aiCars.length; i++) {
+    for (let j = i + 1; j < aiCars.length; j++) {
+      const a = aiCars[i], b = aiCars[j];
+      const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
+      const minD = 2.9, distSq = dx * dx + dz * dz;
+      if (distSq < minD * minD) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const nx = dx / dist, nz = dz / dist;
+        const overlap = (minD - dist) * 0.5;
+        a.pos.x += nx * overlap; a.pos.z += nz * overlap;
+        b.pos.x -= nx * overlap; b.pos.z -= nz * overlap;
+        a.vel.multiplyScalar(0.96); b.vel.multiplyScalar(0.96);
+      }
+    }
+  }
+}
+function updateCamera(dt) {
+  if (Mode === 'menu') {
+    const t = performance.now() * 0.00035;
+    camera.position.set(Math.sin(t) * 8.2, 2.8, Math.cos(t) * 8.2);
+    camera.lookAt(0, 0.85, 0); return;
+  }
+  if (Mode === 'garage') {
+    const x = Math.sin(gYaw) * Math.cos(gPitch) * gDist;
+    const y = Math.sin(gPitch) * gDist + 0.85;
+    const z = Math.cos(gYaw) * Math.cos(gPitch) * gDist;
+    camera.position.lerp(new THREE.Vector3(x, y, z), Math.min(1, dt * 10));
+    camera.lookAt(0, 0.78, 0); return;
+  }
+  if (!playerCar) return;
+  const p = playerCar.pos, yaw = playerCar.yaw;
+  const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  let targetPos, targetLook;
+  if (cameraMode === 0) { targetPos = p.clone().addScaledVector(fwd, -7.8); targetPos.y += 3.1; targetLook = p.clone().addScaledVector(fwd, 6.0); targetLook.y += 1.0; }
+  else if (cameraMode === 1) { targetPos = p.clone().addScaledVector(fwd, 1.82); targetPos.y += 1.48; targetLook = p.clone().addScaledVector(fwd, 16.0); targetLook.y += 0.95; }
+  else if (cameraMode === 2) { targetPos = p.clone().addScaledVector(fwd, -0.05); targetPos.y += 1.16; targetLook = p.clone().addScaledVector(fwd, 14.0); targetLook.y += 1.05; }
+  else { targetPos = p.clone().addScaledVector(fwd, -13.5); targetPos.y += 6.2; targetLook = p.clone().addScaledVector(fwd, 2.0); targetLook.y += 1.0; }
+  camera.position.lerp(targetPos, Math.min(1, dt * (cameraMode === 2 || cameraMode === 1 ? 26 : 9)));
+  camera.lookAt(targetLook);
+  if (rainSystem.visible) {
+    rainSystem.position.set(p.x, p.y - 10, p.z);
+    const rp = rainGeo.attributes.position.array;
+    for (let i = 0; i < rainCount; i++) { rp[i*3+1] -= 48 * dt; if (rp[i*3+1] < 0) rp[i*3+1] = 55; }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+}
+function fmtTime(sec) {
+  if (!isFinite(sec)) return '--:--.--';
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60), ms = Math.floor((sec % 1) * 100);
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(ms).padStart(2,'0')}`;
+}
+function getRankings() {
+  const list = [{ name: 'Вы (' + getCarDef().name + ')', prog: playerCar ? playerCar.totalProgress : 0, isPlayer: true }];
+  aiCars.forEach(a => list.push({ name: a.name, prog: a.totalProgress, isPlayer: false }));
+  list.sort((a,b) => b.prog - a.prog); return list;
+}
+function drawMinimap() {
+  if (!activeTrack || !playerCar) return;
+  const mc = document.getElementById('minimap-canvas');
+  const ctx = mc.getContext('2d');
+  const w = mc.width, h = mc.height;
+  ctx.clearRect(0,0,w,h);
+  const bg = ctx.createLinearGradient(0,0,w,h);
+  bg.addColorStop(0,'#17252a'); bg.addColorStop(1,'#0b1419');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='rgba(148,163,184,.10)'; ctx.lineWidth=1;
+  for(let x=0;x<=w;x+=15){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for(let y=0;y<=h;y+=15){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  activeTrack.samples.forEach(p=>{minX=Math.min(minX,p.p.x);maxX=Math.max(maxX,p.p.x);minZ=Math.min(minZ,p.p.z);maxZ=Math.max(maxZ,p.p.z);});
+  const pad=19, spanX=Math.max(maxX-minX,1), spanZ=Math.max(maxZ-minZ,1);
+  const scale=Math.min((w-pad*2)/spanX,(h-pad*2)/spanZ);
+  const ox=(w-spanX*scale)/2, oy=(h-spanZ*scale)/2;
+  const tx=x=>ox+(x-minX)*scale, tz=z=>oy+(z-minZ)*scale;
+  const path=()=>{ctx.beginPath();activeTrack.samples.forEach((p,i)=>i?ctx.lineTo(tx(p.p.x),tz(p.p.z)):ctx.moveTo(tx(p.p.x),tz(p.p.z)));ctx.closePath();};
+  path();ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=13;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+  path();ctx.strokeStyle='#aab4bd';ctx.lineWidth=9;ctx.stroke();
+  path();ctx.strokeStyle='#4b5563';ctx.lineWidth=6;ctx.stroke();
+  path();ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
+  const marker=(x,z,label,color,r=5)=>{const px=tx(x),py=tz(z);ctx.save();ctx.shadowColor=color;ctx.shadowBlur=8;ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=1.5;ctx.strokeStyle='#f8fafc';ctx.stroke();if(label!==null){ctx.font='bold 8px Inter,Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(String(label),px,py);}ctx.restore();};
+  const s0=activeTrack.samples[0];
+  marker(s0.p.x,s0.p.z,'S','#22c55e',6);
+  (activeTrack.checkpoints||[]).forEach((cp,i)=>marker(cp.p.x,cp.p.z,i+1,'#9ca3af',4));
+  ctx.save();
+  const fx=tx(s0.p.x)+10, fy=tz(s0.p.z);
+  ctx.fillStyle='#22c55e'; ctx.beginPath(); ctx.arc(fx,fy,5,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.stroke();
+  ctx.font='bold 8px Inter,Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='#fff'; ctx.fillText('F',fx,fy); ctx.restore();
+  // Соперники для текущего игрока всегда жёлтые; его собственный маркер — выбранного им цвета.
+  aiCars.forEach((a,idx)=>marker(a.pos.x,a.pos.z,a.number||idx+2,'#facc15',5));
+  const session = window.ApexSessionData;
+  const isAdmin = !!(session && session.verified === true && ['admin','owner'].includes(session.role));
+  const selfMarkerColor = isAdmin ? (Save.mapMarkerColor || '#22c55e') : '#ef4444';
+  marker(playerCar.pos.x,playerCar.pos.z,Save.raceNumber||'0',selfMarkerColor,7);
+}
+function updateHUD() {
+  if (!playerCar || !Save.showHud) return;
+  updateCoinCounter();
+  document.getElementById('h-speed').textContent = Math.round(Math.abs(playerCar.speed * 3.6));
+  document.getElementById('h-gear').textContent = playerCar.gear;
+  document.getElementById('h-rpm').style.width = Math.round(playerCar.rpm * 100) + '%';
+  document.getElementById('h-boost').style.width = Math.round(playerCar.boost * 100) + '%';
+  document.getElementById('h-time').textContent = fmtTime(lapTimer);
+  document.getElementById('h-best').textContent = fmtTime(bestLap);
+  document.getElementById('h-lap').textContent = Math.max(1, raceCfg.laps - currentLap + 1);
+  document.getElementById('h-total-laps').textContent = raceCfg.laps;
+  document.getElementById('h-cam-name').textContent = 'Камера: ' + CAM_NAMES[cameraMode];
+  const r = getRankings();
+  document.getElementById('h-pos').textContent = r.findIndex(x => x.isPlayer) + 1;
+  drawMinimap();
+  if (!document.getElementById('tab-overlay').classList.contains('hidden')) {
+    document.getElementById('tab-rows').innerHTML = r.map((x,i) => `<div style="display:flex; justify-content:space-between; color:${x.isPlayer ? '#f97316' : '#fff'}; font-weight:${x.isPlayer?800:500};"><span>${i+1}. ${x.name}</span><span>${Math.floor(x.prog)+1} кр.</span></div>`).join('');
+  }
+}
+function finishRace() {
+  Mode = 'finished'; Sound.updateEngine(0, false, 0);
+  const pos = getRankings().findIndex(x => x.isPlayer) + 1;
+  const payouts = {
+    easy: {1:500, 2:300, 3:150},
+    medium: {1:750, 2:450, 3:225},
+    hard: {1:1000, 2:600, 3:300}
+  };
+  const reward = (payouts[raceCfg.diff] || payouts.medium)[pos] || 0;
+  let rewardText = 'Награда: 0 монет';
+  if (reward > 0) {
+    if (window.ApexSessionData && window.ApexSessionData.verified === true) {
+      rewardText = 'Награда: ожидает начисления сервером';
+    } else {
+      Save.coins = Math.max(0, Number(Save.coins) || 0) + reward;
+      persistSave();
+      rewardText = `Награда: <b style="color:#facc15">+${reward.toLocaleString('ru-RU')} монет</b>`;
+    }
+  }
+  updateCoinCounter();
+  UI.showOverlay('finish-modal');
+  document.getElementById('f-title').textContent = `${pos} МЕСТО`;
+  document.getElementById('f-stats').innerHTML = `Трасса: <b style="color:#fff">${activeTrack.def.name}</b><br>Общее время: <b style="color:#fff">${fmtTime(raceTimer)}</b><br>Лучший круг: <b style="color:#22c55e">${fmtTime(bestLap)}</b><br>${rewardText}`;
+}
+
+const Game = {
+  _timers: [],
+  clearTimers() { this._timers.forEach(t => clearTimeout(t)); this._timers = []; },
+  startRaceFromUI() {
+    Save.trackId = document.getElementById('pr-track').value;
+    Save.carId = document.getElementById('pr-car').value;
+    raceCfg.laps = parseInt(document.getElementById('pr-laps').value, 10) || 3;
+    raceCfg.diff = document.getElementById('pr-diff').value;
+    raceCfg.weather = document.getElementById('pr-weather').value;
+    Save.weather = raceCfg.weather;
+    persistSave();
+    this.launchRace();
+  },
+  launchRace() {
+    this.clearTimers();
+    Sound.init();
+    UI.hideAll();
+    garageGroup.visible = false; worldGroup.visible = true;
+    buildTrack(getTrackDef(Save.trackId));
+    createPlayerEntity(); createAIEntities();
+    const s0 = activeTrack.samples[0];
+    playerCar.pos.copy(s0.p); playerCar.pos.y += 0.1;
+    playerCar.yaw = Math.atan2(s0.tan.x, s0.tan.z);
+    playerCar.vel.set(0,0,0); playerCar.speed = 0; playerCar.lastT = 0;
+    raceTimer = 0; lapTimer = 0; currentLap = 1; bestLap = Infinity; checkpointPassed = false;
+    Mode = 'countdown'; applyWeather(raceCfg.weather);
+    document.getElementById('h-weather-lbl').textContent = 'Погода: ' + (raceCfg.weather === 'rain' ? 'Дождь' : raceCfg.weather === 'cloudy' ? 'Облачно' : 'Ясно');
+    if (Save.showHud) document.getElementById('hud').classList.remove('hidden');
+    const sl = document.getElementById('start-lights');
+    const b1 = document.getElementById('sl-1'), b2 = document.getElementById('sl-2'), b3 = document.getElementById('sl-3');
+    b1.className = b2.className = b3.className = 'light-bulb';
+    sl.classList.remove('hidden');
+    this._timers.push(setTimeout(() => { b1.classList.add('light-red'); Sound.beep(420, 0.2); }, 300));
+    this._timers.push(setTimeout(() => { b2.classList.add('light-yellow'); Sound.beep(540, 0.2); }, 1100));
+    this._timers.push(setTimeout(() => {
+      b3.classList.add('light-green'); Sound.beep(880, 0.35); Mode = 'racing';
+      this._timers.push(setTimeout(() => sl.classList.add('hidden'), 900));
+    }, 1900));
+  },
+  restartRace() { this.launchRace(); },
+  resume() {
+    if (Mode === 'paused') {
+      Mode = 'racing';
+      document.getElementById('pause-modal').classList.add('hidden');
+      document.getElementById('pause-modal').classList.remove('active');
+      if (Save.showHud) document.getElementById('hud').classList.remove('hidden');
+    }
+  }
+};
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+  lastTime = now;
+  if (Mode === 'racing') { raceTimer += dt; lapTimer += dt; updatePlayerPhysics(dt); updateAI(dt); updateHUD(); if (Multiplayer.room && !Multiplayer.sendTimer) Multiplayer.startSync(); }
+  updateCamera(dt);
+  renderer.render(scene, camera);
+}
+
+let _plateTimer = null;
+const Garage = {
+  open() {
+    Mode = 'garage'; worldGroup.visible = false; garageGroup.visible = true; applyWeather('clear');
+    createPlayerEntity(); playerCar.pos.set(0, 0, 0);
+    playerCar.mesh.root.position.set(0, 0, 0); playerCar.mesh.root.rotation.y = 0;
+    const session = window.ApexSessionData;
+    const isAdmin = !!(session && session.verified === true && session.role === 'admin');
+    const adminColorControl = document.getElementById('g-admin-map-color');
+    if (adminColorControl) adminColorControl.style.display = isAdmin ? 'block' : 'none';
+    if (isAdmin && !Save.mapMarkerColor) Save.mapMarkerColor = '#22c55e';
+    this.renderControls(); this.updateStats();
+  },
+  setPlate(v) {
+    Save.plate = (v || '').toUpperCase().slice(0,9); persistSave();
+    clearTimeout(_plateTimer);
+    _plateTimer = setTimeout(() => this.rebuild(), 180);
+  },
+  setRaceNumber(v) {
+    const candidate = String(v || '').replace(/[^0-9]/g, '').slice(0,3);
+    if (candidate !== '' && Number(candidate) === 13) {
+      toast('Номер 13 недоступен. Выбери другой номер.');
+      const field = document.getElementById('g-racenum');
+      if (field) field.value = Save.raceNumber || '0';
+      return;
+    }
+    Save.raceNumber = candidate || '0';
+    try { const acc = JSON.parse(localStorage.getItem(Auth.storageKey) || 'null'); if (acc) { acc.profileNumber = Save.raceNumber; localStorage.setItem(Auth.storageKey, JSON.stringify(acc)); } } catch (_) {}
+    persistSave();
+    clearTimeout(_plateTimer);
+    _plateTimer = setTimeout(() => this.rebuild(), 180);
+  },
+  setProp(k, v) {
+    if (k === 'mapMarkerColor' && !(window.ApexSessionData && window.ApexSessionData.verified === true && ['admin','owner'].includes(window.ApexSessionData.role))) {
+      toast('Менять цвет точки может только администратор.');
+      return;
+    }
+    if (k === 'decal' && v === 'number' && !(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('race_number_decal'))) {
+      toast('Сначала купи наклейку Race Number в магазине.');
+      const decal = document.getElementById('g-decal'); if (decal) decal.value = Save.decal || 'none';
+      return;
+    }
+    const paidLiveries = ['cyber','retro','stealth','sakura','arctic','inferno','military','royal','sponsor'];
+    if (k === 'decal' && paidLiveries.includes(v) && !(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('livery_' + v))) {
+      toast('Сначала купи этот набор оформления в магазине.');
+      const decal = document.getElementById('g-decal'); if (decal) decal.value = Save.decal || 'none';
+      return;
+    }
+    Save[k] = v; persistSave(); this.rebuild(); this.updateStats();
+  },
+  resetShape() {
+    ['customWidth','customLength','customRoof','customHeight'].forEach(k => Save[k] = 1);
+    persistSave(); this.rebuild(); this.renderControls(); toast('Форма кузова сброшена');
+  },
+  exportBuild() {
+    const data = { format:'apex-racing-car-build', version:1, carId:Save.carId, customWidth:Save.customWidth||1, customLength:Save.customLength||1, customRoof:Save.customRoof||1, customHeight:Save.customHeight||1, bodyColor:Save.bodyColor, rimColor:Save.rimColor, rimStyle:Save.rimStyle, decal:Save.decal, spoiler:Save.spoiler, frontBumper:Save.frontBumper, rearBumper:Save.rearBumper };
+    const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'apex-car-build.json'; a.click(); URL.revokeObjectURL(url);
+  },
+  setView(v) {
+    if (v === 'front') { gYaw = 0; gPitch = 0.14; gDist = 6.2; }
+    else if (v === 'rear') { gYaw = Math.PI; gPitch = 0.16; gDist = 6.2; }
+    else if (v === 'side') { gYaw = Math.PI/2; gPitch = 0.12; gDist = 6.8; }
+    else { gYaw = 0.72; gPitch = 0.25; gDist = 7.4; }
+  },
+  rebuild() { if (Mode !== 'garage') return; createPlayerEntity(); playerCar.mesh.root.position.set(0, 0, 0); },
+  renderControls() {
+    document.getElementById('g-car-name').textContent = getCarDef().name;
+    document.getElementById('g-plate').value = Save.plate;
+    document.getElementById('g-racenum').value = Save.raceNumber || '0';
+    document.getElementById('g-map-color').value = Save.mapMarkerColor || '#ef4444';
+    document.getElementById('g-decal').value = Save.decal || 'none';
+    document.getElementById('g-rim-style').value = Save.rimStyle;
+    document.getElementById('g-tire-type').value = Save.tireType;
+    document.getElementById('g-front-bumper').value = Save.frontBumper;
+    document.getElementById('g-rear-bumper').value = Save.rearBumper;
+    document.getElementById('g-exhaust').value = Save.exhaust;
+    document.getElementById('g-tint').value = Save.tint;
+    document.getElementById('g-height').value = Save.suspHeight;
+    document.getElementById('g-custom-width').value = Save.customWidth || 1;
+    document.getElementById('g-custom-length').value = Save.customLength || 1;
+    document.getElementById('g-custom-roof').value = Save.customRoof || 1;
+    document.getElementById('g-custom-height').value = Save.customHeight || 1;
+    document.getElementById('g-stiff').value = Save.suspStiff;
+    document.getElementById('g-engines').innerHTML = Object.entries(ENGINES).map(([k,e]) =>
+      `<button class="btn ${Save.engine===k?'btn-active':''}" style="justify-content:space-between;" onclick="Garage.setProp('engine','${k}'); Garage.renderControls();"><span><b>${e.name}</b></span><span style="font-size:12px; color:#cbd5e1;">${e.hp} л.с. • ${e.maxSpeed} км/ч</span></button>`
+    ).join('');
+    document.getElementById('g-spoilers').innerHTML = Object.entries(SPOILERS).map(([k,s]) =>
+      `<button class="btn ${Save.spoiler===k?'btn-active':''}" style="justify-content:space-between;" onclick="Garage.setProp('spoiler','${k}'); Garage.renderControls();"><span>${s.name}</span><span style="font-size:12px; color:#cbd5e1;">Прижим +${Math.round(s.downforce*100)}%</span></button>`
+    ).join('');
+    document.getElementById('g-body-colors').innerHTML = BODY_COLORS.map(c => `<div class="swatch ${Save.bodyColor===c?'active':''}" style="background:${c}" onclick="Garage.setProp('bodyColor','${c}'); Garage.renderControls();"></div>`).join('');
+    document.getElementById('g-rim-colors').innerHTML = RIM_COLORS.map(c => `<div class="swatch ${Save.rimColor===c?'active':''}" style="background:${c}" onclick="Garage.setProp('rimColor','${c}'); Garage.renderControls();"></div>`).join('');
+    ['FWD','RWD','AWD'].forEach(d => document.getElementById('drv-'+d).classList.toggle('btn-active', Save.drivetrain === d));
+  },
+  updateStats() {
+    const s = getCarStats();
+    document.getElementById('st-hp').textContent = s.hp + ' л.с.';
+    document.getElementById('bar-hp').style.width = Math.min(100, (s.hp/950)*100) + '%';
+    document.getElementById('st-spd').textContent = s.topSpeed + ' км/ч';
+    document.getElementById('bar-spd').style.width = Math.min(100, (s.topSpeed/380)*100) + '%';
+    document.getElementById('st-acc').textContent = s.accel.toFixed(1);
+    document.getElementById('bar-acc').style.width = Math.min(100, (s.accel/32)*100) + '%';
+    document.getElementById('st-grp').textContent = s.grip.toFixed(2);
+    document.getElementById('bar-grp').style.width = Math.min(100, (s.grip/2.0)*100) + '%';
+    document.getElementById('st-mass').textContent = s.mass + ' кг';
+    document.getElementById('st-down').textContent = s.downforce + '%';
+    document.getElementById('g-height-val').textContent = Math.round(Save.suspHeight * 100) + ' см';
+    document.getElementById('g-stiff-val').textContent = Math.round(Save.suspStiff * 100) + '%';
+  }
+};
+
+const Settings = {
+  setQuality(q) { Save.quality = q; persistSave(); const Multiplayer={
+ room:null,channel:null,sendTimer:null,ready:false,remoteCars:new Map(),
+ chatMessages:[],voiceEnabled:false,voiceMuted:false,localStream:null,voicePeers:new Map(),remoteAudio:new Map(),pendingIce:new Map(),
+ status(t){document.getElementById('mp-status').textContent=t;},
+ open(){if(!Auth.isLoggedIn())return toast('Сначала войди в аккаунт.');document.getElementById('multiplayer-modal').classList.remove('hidden');document.getElementById('multiplayer-modal').classList.add('active');this.refreshRooms();},
+ close(){document.getElementById('multiplayer-modal').classList.add('hidden');document.getElementById('multiplayer-modal').classList.remove('active');},
+ async refreshRooms(){
+  this.status('Загружаем комнаты...');
+  const {data,error}=await apexSupabase.from('game_rooms').select('id,name,track_id,status,max_players,host_id,created_at').eq('status','waiting').order('created_at',{ascending:false}).limit(25);
+  if(error){this.status('Ошибка: '+error.message);return;}
+  const list=document.getElementById('mp-room-list');list.innerHTML='';
+  if(!data.length)list.textContent='Пока нет открытых комнат. Создай первую!';
+  data.forEach(room=>{
+   const row=document.createElement('div');row.className='glass';row.style.cssText='padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;';
+   const info=document.createElement('div'),title=document.createElement('b'),sub=document.createElement('div');
+   title.textContent=room.name;sub.style.cssText='font-size:11px;color:#94a3b8;margin-top:4px;';sub.textContent='Трасса: '+room.track_id+' · до '+room.max_players+' игроков';info.append(title,sub);
+   const btn=document.createElement('button');btn.className='btn btn-primary';btn.textContent='ВОЙТИ';btn.onclick=()=>this.joinRoom(room);row.append(info,btn);list.append(row);
+  });
+  this.status('Открытых комнат: '+data.length);
+ },
+ async createRoom(){
+  const name=(prompt('Название комнаты:','Apex Race')||'').trim().slice(0,40);if(!name)return;
+  const {data,error}=await apexSupabase.from('game_rooms').insert({host_id:Auth.account.id,name,track_id:Save.trackId||'default',max_players:8}).select().single();
+  if(error){this.status('Не удалось создать комнату: '+error.message);return;}await this.enterRoom(data);
+ },
+ async joinRoom(room){
+  const {error}=await apexSupabase.from('room_members').insert({room_id:room.id,user_id:Auth.account.id});
+  if(error&&!String(error.message).toLowerCase().includes('duplicate key')){this.status('Не удалось войти: '+error.message);return;}await this.enterRoom(room);
+ },
+ async enterRoom(room){
+  this.room=room;this.ready=false;Save.trackId=room.track_id;
+  document.getElementById('mp-lobby').classList.add('hidden');document.getElementById('mp-room').classList.remove('hidden');
+  document.getElementById('mp-room-title').textContent=room.name;document.getElementById('mp-start').classList.toggle('hidden',room.host_id!==Auth.account.id);
+  this.chatMessages=[];document.getElementById('mp-chat-messages').innerHTML='';document.getElementById('mp-chat-status').textContent='Загружаем историю...';
+  const {data:history,error:historyError}=await apexSupabase.from('chat_messages').select('id,room_id,sender_id,sender_username,content,created_at').eq('room_id',room.id).order('created_at',{ascending:true}).limit(60);
+  if(historyError)document.getElementById('mp-chat-status').textContent='История чата недоступна: '+historyError.message;
+  else{history.forEach(m=>this.renderChatMessage(m));document.getElementById('mp-chat-status').textContent='Сообщения сохраняются в истории комнаты.';}
+  this.channel=apexSupabase.channel('race:'+room.id,{config:{private:true,presence:{key:Auth.account.id}}});
+  this.channel.on('presence',{event:'sync'},()=>this.renderMembers());
+  this.channel.on('broadcast',{event:'car-state'},({payload})=>this.updateRemote(payload));
+  this.channel.on('broadcast',{event:'race-start'},()=>{if(Mode!=='racing')Game.launchRace();this.close();});
+  this.channel.on('broadcast',{event:'lobby-refresh'},()=>this.renderMembers());
+  this.channel.on('broadcast',{event:'voice-signal'},({payload})=>this.handleVoiceSignal(payload));
+  this.channel.on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages',filter:'room_id=eq.'+room.id},({new:message})=>this.renderChatMessage(message));
+  this.channel.subscribe(async status=>{
+   if(status==='SUBSCRIBED'){
+    await this.updatePresence();this.status('Подключено. Ожидаем игроков.');this.renderMembers();
+   }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')this.status('Не удалось подключиться к комнате.');
+  });
+ },
+ async updatePresence(){
+  if(!this.channel||!Auth.account)return;
+  await this.channel.track({userId:Auth.account.id,username:Auth.account.username,ready:this.ready,voice:this.voiceEnabled,muted:this.voiceMuted});
+ },
+ renderMembers(){
+  if(!this.channel)return;const players=Object.values(this.channel.presenceState()).flat();const list=document.getElementById('mp-player-list');list.innerHTML='';
+  players.forEach(p=>{const row=document.createElement('div');row.className='glass';row.style.cssText='padding:9px 12px;font-size:13px;';row.textContent=(p.username||'Гонщик')+(p.userId===this.room.host_id?' · СОЗДАТЕЛЬ':'')+(p.ready?' · ГОТОВ':'')+(p.voice?(p.muted?' · 🎙️ без звука':' · 🎙️ голос включён'):'');list.append(row);});
+  document.getElementById('mp-room-info').textContent='Игроков онлайн: '+players.length+'/'+this.room.max_players+' · Трасса: '+this.room.track_id;
+  this.syncVoicePeers(players);
+ },
+ async toggleReady(){this.ready=!this.ready;await this.updatePresence();if(this.channel)await this.channel.send({type:'broadcast',event:'lobby-refresh',payload:{}});},
+ async startRace(){
+  if(!this.room||this.room.host_id!==Auth.account.id)return;
+  const {error}=await apexSupabase.from('game_rooms').update({status:'racing',started_at:new Date().toISOString()}).eq('id',this.room.id);
+  if(error){this.status('Ошибка старта: '+error.message);return;}
+  await this.channel.send({type:'broadcast',event:'race-start',payload:{}});this.close();Game.launchRace();
+ },
+ renderChatMessage(message){
+  if(!message||this.chatMessages.some(m=>String(m.id)===String(message.id)))return;
+  this.chatMessages.push(message);if(this.chatMessages.length>100)this.chatMessages.shift();
+  const box=document.getElementById('mp-chat-messages');if(!box)return;
+  const row=document.createElement('div');row.style.cssText='font-size:12px;line-height:1.45;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;';
+  const meta=document.createElement('span');meta.style.cssText='font-weight:800;color:'+(message.sender_id===Auth.account.id?'#fb923c':'#93c5fd')+';';meta.textContent=(message.sender_username||'Гонщик')+': ';
+  const body=document.createElement('span');body.textContent=message.content||'';row.append(meta,body);box.append(row);box.scrollTop=box.scrollHeight;
+ },
+ async sendChat(){
+  if(!this.room||!Auth.account)return;
+  const input=document.getElementById('mp-chat-input'),content=input.value.trim();if(!content)return;
+  input.disabled=true;
+  const {error}=await apexSupabase.from('chat_messages').insert({room_id:this.room.id,sender_id:Auth.account.id,content});
+  input.disabled=false;
+  if(error){document.getElementById('mp-chat-status').textContent=error.message.includes('wait')?'Подожди немного перед следующим сообщением.':'Не удалось отправить: '+error.message;return;}
+  input.value='';document.getElementById('mp-chat-status').textContent='Отправлено';
+ },
+ async sendVoiceSignal(to,payload){
+  if(!this.channel)return;
+  await this.channel.send({type:'broadcast',event:'voice-signal',payload:{from:Auth.account.id,to,signal:payload}});
+ },
+ ensureVoicePeer(remoteId,allowOffer=true){
+  if(this.voicePeers.has(remoteId))return this.voicePeers.get(remoteId);
+  const pc=new RTCPeerConnection({iceServers:[
+   {urls:'stun:stun.l.google.com:19302'},
+   {urls:'stun:stun.cloudflare.com:3478'}
+  ]});
+  if(this.localStream)this.localStream.getTracks().forEach(track=>pc.addTrack(track,this.localStream));
+  pc.onicecandidate=e=>{if(e.candidate)this.sendVoiceSignal(remoteId,{type:'ice',candidate:e.candidate.toJSON()});};
+  pc.ontrack=e=>{
+   let audio=this.remoteAudio.get(remoteId);
+   if(!audio){audio=document.createElement('audio');audio.autoplay=true;audio.playsInline=true;audio.style.display='none';document.body.append(audio);this.remoteAudio.set(remoteId,audio);}
+   audio.srcObject=e.streams[0];audio.play().catch(()=>{});
+  };
+  pc.onconnectionstatechange=()=>{
+   if(pc.connectionState==='failed')document.getElementById('mp-voice-status').textContent='Не удалось соединиться с одним из игроков. Возможно, нужен TURN-сервер.';
+  };
+  this.voicePeers.set(remoteId,pc);
+  if(allowOffer&&Auth.account.id.localeCompare(remoteId)<0){
+   pc.createOffer().then(offer=>pc.setLocalDescription(offer).then(()=>this.sendVoiceSignal(remoteId,{type:'offer',sdp:pc.localDescription}))).catch(()=>{});
+  }
+  return pc;
+ },
+ syncVoicePeers(players){
+  if(!this.voiceEnabled)return;
+  const active=new Set(players.filter(p=>p.userId!==Auth.account.id&&p.voice).map(p=>p.userId));
+  for(const id of active)this.ensureVoicePeer(id,true);
+  for(const [id,pc] of this.voicePeers){if(!active.has(id)){pc.close();this.voicePeers.delete(id);const audio=this.remoteAudio.get(id);if(audio){audio.remove();this.remoteAudio.delete(id);}}}
+ },
+ async handleVoiceSignal(message){
+  if(!this.voiceEnabled||!message||message.to!==Auth.account.id||!message.from||!message.signal)return;
+  const pc=this.ensureVoicePeer(message.from,false),signal=message.signal;
+  try{
+   if(signal.type==='offer'){
+    await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+    const queued=this.pendingIce.get(message.from)||[];this.pendingIce.delete(message.from);
+    for(const candidate of queued)await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(()=>{});
+    const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+    await this.sendVoiceSignal(message.from,{type:'answer',sdp:pc.localDescription});
+   }else if(signal.type==='answer'&&pc.signalingState==='have-local-offer'){
+    await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+    const queued=this.pendingIce.get(message.from)||[];this.pendingIce.delete(message.from);
+    for(const candidate of queued)await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(()=>{});
+   }else if(signal.type==='ice'&&signal.candidate){
+    if(!pc.remoteDescription){const queued=this.pendingIce.get(message.from)||[];queued.push(signal.candidate);this.pendingIce.set(message.from,queued);}
+    else await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+   }
+  }catch(_e){}
+ },
+ async toggleVoice(){
+  if(!this.room||!this.channel)return;
+  if(this.voiceEnabled){await this.stopVoice();return;}
+  if(!navigator.mediaDevices?.getUserMedia){document.getElementById('mp-voice-status').textContent='Браузер не поддерживает доступ к микрофону.';return;}
+  try{
+   this.localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+   this.voiceEnabled=true;this.voiceMuted=false;await this.updatePresence();
+   document.getElementById('mp-voice-toggle').textContent='ВЫКЛЮЧИТЬ МИКРОФОН';
+   document.getElementById('mp-voice-mute').disabled=false;document.getElementById('mp-voice-mute').textContent='ЗАГЛУШИТЬ';
+   document.getElementById('mp-voice-status').textContent='Микрофон включён. Подключаем голос других игроков...';
+   this.syncVoicePeers(Object.values(this.channel.presenceState()).flat());
+  }catch(e){document.getElementById('mp-voice-status').textContent=e.name==='NotAllowedError'?'Нет разрешения на микрофон. Разреши доступ в браузере.':'Не удалось включить микрофон: '+e.message;}
+ },
+ async toggleMute(){
+  if(!this.voiceEnabled)return;
+  this.voiceMuted=!this.voiceMuted;this.localStream?.getAudioTracks().forEach(t=>t.enabled=!this.voiceMuted);
+  await this.updatePresence();
+  document.getElementById('mp-voice-mute').textContent=this.voiceMuted?'ВКЛЮЧИТЬ ЗВУК':'ЗАГЛУШИТЬ';
+  document.getElementById('mp-voice-status').textContent=this.voiceMuted?'Микрофон заглушён.':'Микрофон работает.';
+ },
+ async stopVoice(){
+  this.voiceEnabled=false;this.voiceMuted=false;
+  for(const pc of this.voicePeers.values())pc.close();this.voicePeers.clear();this.pendingIce.clear();
+  for(const audio of this.remoteAudio.values())audio.remove();this.remoteAudio.clear();
+  if(this.localStream)this.localStream.getTracks().forEach(t=>t.stop());this.localStream=null;
+  if(this.channel)await this.updatePresence();
+  const toggle=document.getElementById('mp-voice-toggle'),mute=document.getElementById('mp-voice-mute'),status=document.getElementById('mp-voice-status');
+  if(toggle)toggle.textContent='ВКЛЮЧИТЬ МИКРОФОН';if(mute){mute.textContent='ЗАГЛУШИТЬ';mute.disabled=true;}if(status)status.textContent='Голос выключен.';
+ },
+ async leaveRoom(){
+  if(this.sendTimer)clearInterval(this.sendTimer);this.sendTimer=null;
+  await this.stopVoice();
+  if(this.channel){await this.channel.untrack();await apexSupabase.removeChannel(this.channel);}
+  if(this.room){if(this.room.host_id===Auth.account.id)await apexSupabase.from('game_rooms').delete().eq('id',this.room.id);else await apexSupabase.from('room_members').delete().eq('room_id',this.room.id).eq('user_id',Auth.account.id);}
+  this.channel=null;this.room=null;for(const v of this.remoteCars.values())scene.remove(v.mesh.root);this.remoteCars.clear();
+  document.getElementById('mp-room').classList.add('hidden');document.getElementById('mp-lobby').classList.remove('hidden');this.status('Ты покинул комнату.');this.refreshRooms();
+ },
+ updateRemote(p){
+  if(!p||p.userId===Auth.account.id||![p.x,p.z,p.yaw].every(Number.isFinite))return;
+  let r=this.remoteCars.get(p.userId);
+  if(!r){const mesh=buildCarMesh(getCarDef(),{bodyColor:p.color||'#38bdf8',rimColor:'#e2e8f0',tint:'dark'});scene.add(mesh.root);r={mesh};this.remoteCars.set(p.userId,r);}
+  r.mesh.root.position.set(p.x,p.y||0,p.z);r.mesh.root.rotation.y=p.yaw;
+ },
+ startSync(){
+  if(this.sendTimer)clearInterval(this.sendTimer);
+  this.sendTimer=setInterval(()=>{if(!this.channel||!this.room||Mode!=='racing'||!playerCar)return;
+   this.channel.send({type:'broadcast',event:'car-state',payload:{userId:Auth.account.id,username:Auth.account.username,x:playerCar.pos.x,y:playerCar.pos.y,z:playerCar.pos.z,yaw:playerCar.yaw,color:Save.bodyColor||'#ef4444'}});
+  },100);
+ }
+};
+applyGraphicsQuality(); toast('Качество графики обновлено'); },
+  setVolume(v) { Save.volume = v; persistSave(); Sound.setVolume(v); document.getElementById('s-vol-val').textContent = Math.round(v*100)+'%'; },
+  setWeather(w) { Save.weather = w; persistSave(); },
+  setShowHud(b) { Save.showHud = b; persistSave(); },
+  resetSave() { Save = { ...DEFAULT_SAVE, bestTimes: {} }; persistSave(); toast('Сохранение сброшено'); UI.openSettings(); }
+};
+
+const UI = {
+  ids: ['main-menu','prerace-modal','tracks-modal','cars-modal','garage-ui','settings-modal','controls-modal','hud','pause-modal','finish-modal','start-lights','tab-overlay','wrong-way-banner'],
+  hideAll() {
+    this.ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('active'); }
+    });
+  },
+  showOverlay(id) {
+    this.hideAll();
+    const el = document.getElementById(id);
+    if (el) { el.classList.remove('hidden'); el.classList.add('active'); }
+  },
+  showMainMenu() {
+    if (!Auth.isLoggedIn()) { Auth.restore(); return; }
+    Game.clearTimers();
+    this.showOverlay('main-menu');
+    Mode = 'menu'; Sound.updateEngine(0, false, 0);
+    worldGroup.visible = false; garageGroup.visible = true; applyWeather('clear');
+    createPlayerEntity();
+    document.getElementById('menu-summary').textContent = `${getCarDef().name} • ${Save.engine} • ${getTrackDef().name}`;
+  },
+  openPreRace() {
+    document.getElementById('pr-track').innerHTML = TRACKS.map(t => `<option value="${t.id}" ${Save.trackId===t.id?'selected':''}>${t.name} (${t.country})</option>`).join('');
+    if (Save.carId === 'apex_omega' && !hasFounderBundle()) Save.carId = 'apex_gt';
+    document.getElementById('pr-car').innerHTML = CARS.filter(c => c.id !== 'apex_omega' || hasFounderBundle()).map(c => `<option value="${c.id}" ${Save.carId===c.id?'selected':''}>${c.name}</option>`).join('');
+    document.getElementById('pr-weather').value = Save.weather || 'clear';
+    document.getElementById('pr-spec').textContent = `${Save.engine} • ${Save.drivetrain} • ${getCarStats().hp} л.с.`;
+    this.showOverlay('prerace-modal');
+  },
+  openTracks() {
+    document.getElementById('tracks-list').innerHTML = TRACKS.map(t => {
+      const best = Save.bestTimes[t.id] ? fmtTime(Save.bestTimes[t.id]) : '--:--.--';
+      return `<div class="glass" style="padding:16px; border-color:${Save.trackId===t.id?'#ef4444':'rgba(255,255,255,0.12)'};"><div style="font-size:11px; color:#f97316; font-weight:700;">${t.country} • ${t.lengthLabel}</div><div class="font-racing" style="font-size:16px; font-weight:800; margin:6px 0;">${t.name}</div><p style="font-size:12px; color:var(--muted); margin:0 0 10px;">${t.desc}</p><div style="font-size:12px; color:#22c55e; margin-bottom:10px;">Рекорд: ${best}</div><button class="btn ${Save.trackId===t.id?'btn-primary':''}" style="width:100%;" onclick="Save.trackId='${t.id}'; persistSave(); UI.openTracks(); toast('Трасса выбрана');">${Save.trackId===t.id ? 'Выбрано' : 'Выбрать'}</button></div>`;
+    }).join('');
+    this.showOverlay('tracks-modal');
+  },
+  openCars() {
+    document.getElementById('cars-list').innerHTML = CARS.map(c => {
+      const locked = c.id === 'apex_omega' && !hasFounderBundle();
+      return `<div class="glass" style="padding:16px; border-color:${Save.carId===c.id?'#ef4444':'rgba(255,255,255,0.12)'};"><div class="font-racing" style="font-size:16px; font-weight:800;">${c.name}</div><p style="font-size:12px; color:var(--muted); margin:6px 0 12px;">${c.desc}</p><div style="font-size:12px; line-height:1.8; margin-bottom:12px;">Базовая масса: <b>${c.baseMass} кг</b><br>Сцепление: <b>${c.baseGrip.toFixed(2)}</b><br>Двигатель: <b>${c.defaultEngine} (${c.defaultDrive})</b></div><button class="btn ${Save.carId===c.id?'btn-primary':''}" style="width:100%;" ${locked?'disabled':''} onclick="Save.carId='${c.id}'; persistSave(); UI.openCars(); toast('Автомобиль выбран');">${locked?'В наборе Founder Omega':(Save.carId===c.id ? 'Выбрано' : 'Выбрать')}</button></div>`;
+    }).join('');
+    this.showOverlay('cars-modal');
+  },
+  openGarage() { this.showOverlay('garage-ui'); Garage.open(); },
+  setGarageTab(tab, btn) {
+    ['engine','aero','style','chassis','editor'].forEach(t => document.getElementById('gtab-'+t).classList.toggle('hidden', t !== tab));
+    document.querySelectorAll('[data-gtab]').forEach(el => el.classList.remove('btn-active'));
+    btn.classList.add('btn-active');
+  },
+  openSettings() {
+    document.getElementById('s-quality').value = Save.quality;
+    document.getElementById('s-vol').value = Save.volume;
+    document.getElementById('s-vol-val').textContent = Math.round(Save.volume*100)+'%';
+    document.getElementById('s-weather').value = Save.weather;
+    document.getElementById('s-hud').checked = !!Save.showHud;
+    this.showOverlay('settings-modal');
+  },
+  openControls() { this.showOverlay('controls-modal'); },
+  exitNotice() { toast('Вы можете закрыть вкладку браузера для выхода.'); }
+};
+
+window.addEventListener('keydown', e => {
+  if (e.target && ['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  if (['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) {
+    if (Mode === 'racing' || Mode === 'countdown') e.preventDefault();
+  }
+  keys[e.code] = true;
+  if (e.code === 'KeyC' && (Mode === 'racing' || Mode === 'countdown')) { cameraMode = (cameraMode + 1) % 4; toast('Камера: ' + CAM_NAMES[cameraMode]); }
+  if (e.code === 'KeyR' && Mode === 'racing') resetPlayerToTrack();
+  if (e.code === 'KeyH' && Mode === 'racing') { Save.showHud = !Save.showHud; document.getElementById('hud').classList.toggle('hidden', !Save.showHud); }
+  if (e.code === 'Tab' && Mode === 'racing') document.getElementById('tab-overlay').classList.remove('hidden');
+  if (e.code === 'Escape') {
+    if (Mode === 'racing') {
+      Mode = 'paused'; Sound.updateEngine(0, false, 0);
+      const pm = document.getElementById('pause-modal');
+      pm.classList.remove('hidden'); pm.classList.add('active');
+    } else if (Mode === 'paused') Game.resume();
+  }
+});
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'Tab') document.getElementById('tab-overlay').classList.add('hidden');
+});
+canvas.addEventListener('mousedown', e => { if (Mode === 'garage') { gDragging = true; gLastX = e.clientX; gLastY = e.clientY; } });
+window.addEventListener('mouseup', () => { gDragging = false; });
+window.addEventListener('mousemove', e => {
+  if (Mode === 'garage' && gDragging) {
+    gYaw -= (e.clientX - gLastX) * 0.008;
+    gPitch = Math.max(0.06, Math.min(0.85, gPitch + (e.clientY - gLastY) * 0.006));
+    gLastX = e.clientX; gLastY = e.clientY;
+  }
+});
+canvas.addEventListener('wheel', e => { if (Mode === 'garage') gDist = Math.max(4.5, Math.min(12.5, gDist + e.deltaY * 0.005)); }, { passive: true });
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); applyGraphicsQuality(); });
+
+const SUPABASE_URL='https://omtzalittmvpgbbwmxds.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_3GgQEPrWBPn4KCJdNlRsKA_oZKtvlyK';
+const apexSupabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const ApexPrivateAssets={
+ async getSignedUrl(path){
+  const {data}=await apexSupabase.auth.getSession();if(!data.session)throw new Error('Требуется вход в аккаунт.');
+  const response=await fetch(SUPABASE_URL+'/functions/v1/apex-private-asset',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+data.session.access_token},
+   body:JSON.stringify({action:'download',path})
+  });
+  const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось получить игровой файл.');
+  return result.url;
+ },
+ async loadImage(element,path){const url=await this.getSignedUrl(path);element.src=url;return url;},
+ async upload(path,file){
+  const {data}=await apexSupabase.auth.getSession();if(!data.session)throw new Error('Требуется вход в аккаунт.');
+  const signedResponse=await fetch(SUPABASE_URL+'/functions/v1/apex-private-asset',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+data.session.access_token},
+   body:JSON.stringify({action:'upload',path,content_type:file.type})
+  });
+  const signed=await signedResponse.json();if(!signedResponse.ok)throw new Error(signed.error||'Не удалось подготовить загрузку.');
+  const {error}=await apexSupabase.storage.from('apex-game-files').uploadToSignedUrl(path,signed.token,file,{contentType:file.type});
+  if(error)throw error;return {path,enabled:false};
+ }
+};
+
+const Auth={
+ mode:'register',account:null,
+ show(){document.getElementById('account-screen').classList.remove('hidden');document.getElementById('account-password').value='';this.render();},
+ render(){const login=this.mode==='login';document.getElementById('account-title').textContent=login?'С ВОЗВРАЩЕНИЕМ':'СОЗДАТЬ АККАУНТ';document.getElementById('account-subtitle').textContent=login?'Войди в свой аккаунт Apex Racing.':'Создай аккаунт Apex Racing. Он будет доступен на других устройствах.';document.getElementById('account-submit').textContent=login?'ВОЙТИ В ИГРУ':'ЗАРЕГИСТРИРОВАТЬСЯ';document.getElementById('account-switch').textContent=login?'Нет аккаунта? Зарегистрироваться':'Уже есть аккаунт? Войти';document.getElementById('account-password').autocomplete=login?'current-password':'new-password';document.getElementById('account-error').textContent='';},
+ toggleMode(){this.mode=this.mode==='login'?'register':'login';this.render();},
+ async submit(){
+  const username=document.getElementById('account-nickname').value.trim(),password=document.getElementById('account-password').value;
+  const profileNumber=String(document.getElementById('account-car-number').value||'').replace(/[^0-9]/g,'').slice(0,3);
+  const error=document.getElementById('account-error'),button=document.getElementById('account-submit');
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){error.textContent='Никнейм: 3–20 символов, латинские буквы, цифры и _. ';return;}
+  if(profileNumber!==''&&Number(profileNumber)===13){error.textContent='Номер 13 недоступен.';return;}
+  if(password.length<8){error.textContent='Пароль должен содержать минимум 8 символов.';return;}
+  button.disabled=true;button.textContent='ПОДКЛЮЧЕНИЕ...';error.textContent='';
+  try{
+   const response=await fetch(SUPABASE_URL+'/functions/v1/apex-account',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:this.mode,username,password})});
+   const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось выполнить вход.');
+   const {error:sessionError}=await apexSupabase.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});if(sessionError)throw sessionError;
+   this.account=result.user;window.ApexSessionData={verified:true,role:result.user.role,username:result.user.username,userId:result.user.id,coins:result.user.coins};
+   Save.raceNumber=profileNumber||'0';persistSave();this.enterGame();
+  }catch(e){error.textContent=e.message||'Ошибка соединения с сервером.';}
+  finally{button.disabled=false;button.textContent=this.mode==='login'?'ВОЙТИ В ИГРУ':'ЗАРЕГИСТРИРОВАТЬСЯ';}
+ },
+ async restore(){
+  const {data}=await apexSupabase.auth.getSession();if(!data.session){this.account=null;this.show();return;}
+  const {data:profile,error}=await apexSupabase.from('profiles').select('id,username,role,account_status,coins').eq('id',data.session.user.id).single();
+  if(error||!profile||profile.account_status!=='active'){await apexSupabase.auth.signOut();this.account=null;this.show();return;}
+  this.account={id:profile.id,username:profile.username,role:profile.role,coins:profile.coins};
+  window.ApexSessionData={verified:true,role:profile.role,username:profile.username,userId:profile.id,coins:profile.coins};this.enterGame();
+ },
+ enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';document.getElementById('coin-balance').textContent=Number(this.account.coins||0).toLocaleString('ru-RU');UI.showMainMenu();},
+ async logout(){if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
+ isLoggedIn(){return !!this.account;}
+};
+applyGraphicsQuality();
+updateCoinCounter();
+setInterval(updateCoinCounter, 1000);
+Auth.show();
+lastTime = performance.now();
+animate(lastTime);
+</script>
+<script src="./track-editor.js"></script>
+<script src="./apex-features.js"></script>
+</body>
+</html>
