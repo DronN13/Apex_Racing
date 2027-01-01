@@ -2120,6 +2120,7 @@ const Game = {
   startRaceFromUI() {
     raceCfg.practice=false;
     Save.trackId = document.getElementById('pr-track').value;
+    raceCfg.practice=Save.trackId==='test_park';if(raceCfg.practice)raceCfg.laps=999999;
     Save.carId = document.getElementById('pr-car').value;
     raceCfg.laps = parseInt(document.getElementById('pr-laps').value, 10) || 3;
     raceCfg.diff = document.getElementById('pr-diff').value;
