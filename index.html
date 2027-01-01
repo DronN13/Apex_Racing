@@ -1289,6 +1289,7 @@ function buildTrack(trackDef) {
     }
   }
   const roadVerts = [], roadUvs = [], roadIdx = [];
+  const slabLeftVerts=[],slabRightVerts=[],slabIdx=[];
   const railLeftVerts = [], railRightVerts = [], railIdx = [];
   const curbGeo = new THREE.BoxGeometry(1.0, 0.10, 4.6);
   const concreteGeo = new THREE.BoxGeometry(2.25, 0.16, 5.8);
@@ -1309,6 +1310,12 @@ function buildTrack(trackDef) {
     const rightP = p.clone().addScaledVector(right, width * 0.5);
     roadVerts.push(leftP.x, leftP.y + 0.08, leftP.z, rightP.x, rightP.y + 0.08, rightP.z);
     roadUvs.push(0, i * 0.25, 1, i * 0.25);
+    for(const [side,arr] of [[-1,slabLeftVerts],[1,slabRightVerts]]){
+      const inner=p.clone().addScaledVector(right,side*(width*.5+.35));
+      const outer=p.clone().addScaledVector(right,side*(width*.5+3.5));
+      arr.push(inner.x,p.y-.035,inner.z,outer.x,p.y-.035,outer.z);
+    }
+    if(i<segs){const q=i*2;slabIdx.push(q,q+2,q+1,q+1,q+2,q+3);}
     const rl = p.clone().addScaledVector(right, -(width * 0.5 + 1.5));
     const rr = p.clone().addScaledVector(right, (width * 0.5 + 1.5));
     railLeftVerts.push(rl.x, rl.y + 0.52, rl.z, rl.x, rl.y + 1.22, rl.z);
@@ -1319,15 +1326,12 @@ function buildTrack(trackDef) {
       roadIdx.push(a, c, b, b, c, d);
       railIdx.push(a, b, c, b, d, c);
     }
-    if (i < segs) {
-      const m = (i % 2 === 0) ? curbBlkMat : curbWhtMat;
-      for (const s of [-1, 1]) {
-        const conc = new THREE.Mesh(concreteGeo, concreteMat);
-        conc.position.copy(p).addScaledVector(right, s * (width * 0.5 + 0.68)); conc.position.y += 0.02;
-        conc.lookAt(conc.position.clone().add(tan)); worldGroup.add(conc);
+    if (i < segs && i % 2 === 0) {
+      const m = (i % 4 === 0) ? curbBlkMat : curbWhtMat;
+      for (const side of [-1,1]) {
         const cm = new THREE.Mesh(curbGeo, m);
-        cm.position.copy(p).addScaledVector(right, s * (width * 0.5 + 0.52)); cm.position.y += 0.055;
-        cm.lookAt(cm.position.clone().add(tan)); worldGroup.add(cm);
+        cm.position.copy(p).addScaledVector(right, side * (width * 0.5 + 0.52));
+        cm.position.y += 0.055; cm.lookAt(cm.position.clone().add(tan)); worldGroup.add(cm);
       }
     }
     if (i < segs && i % 3 === 0) {
@@ -1345,6 +1349,13 @@ function buildTrack(trackDef) {
   roadGeo.setIndex(roadIdx); roadGeo.computeVertexNormals();
   const roadMesh = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.78, side: THREE.DoubleSide }));
   roadMesh.receiveShadow = true; worldGroup.add(roadMesh);
+  const slabMat=new THREE.MeshStandardMaterial({color:0x858b91,roughness:.96,metalness:.02,side:THREE.DoubleSide});
+  [slabLeftVerts,slabRightVerts].forEach(vertices=>{
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geo.setIndex(slabIdx);geo.computeVertexNormals();
+    const slab=new THREE.Mesh(geo,slabMat);slab.receiveShadow=true;slab.castShadow=true;worldGroup.add(slab);
+  });
   const railMat = new THREE.MeshStandardMaterial({ map: createGuardrailTexture(), metalness: 0.6, roughness: 0.38, side: THREE.DoubleSide });
   [railLeftVerts, railRightVerts].forEach(verts => {
     const rg = new THREE.BufferGeometry();
@@ -1837,7 +1848,7 @@ function updatePlayerPhysics(dt) {
   const dotTan = fwd.dot(cl.sample.tan);
   const wwBanner = document.getElementById('wrong-way-banner');
   const wwSub = document.getElementById('wrong-way-sub');
-  if (Mode === 'racing' && dotTan < -0.35 && fwdSpeed > 2.5) {
+  if (Mode === 'racing' && !raceCfg.practice && dotTan < -0.35 && fwdSpeed > 2.5) {
     wrongWayTimer += dt;
     if (wwBanner) wwBanner.classList.remove('hidden');
     const leftSec = Math.max(0, 3.2 - wrongWayTimer).toFixed(1);
@@ -2784,7 +2795,11 @@ window.addEventListener('keydown', e => {
   }
   keys[e.code] = true;
   if (ApexControls.matches('camera',e.code) && (Mode === 'racing' || Mode === 'countdown')) { cameraMode = (cameraMode + 1) % 4; toast('Камера: ' + CAM_NAMES[cameraMode]); }
-  if (ApexControls.matches('reset',e.code) && Mode === 'racing') resetPlayerToTrack();
+  if (e.code==='KeyR' && raceCfg.practice && Mode==='racing' && playerCar) {
+    playerCar.pitch=0;playerCar.roll=0;playerCar.jumpVelocity=0;
+    playerCar.mesh.bodyGroup.rotation.set(0,0,0);
+    toast('Автомобиль выровнен');
+  } else if (ApexControls.matches('reset',e.code) && Mode === 'racing') resetPlayerToTrack();
   if (ApexControls.matches('hud',e.code) && Mode === 'racing') { Save.showHud = !Save.showHud; document.getElementById('hud').classList.toggle('hidden', !Save.showHud); }
   if (ApexControls.matches('emotes',e.code) && Mode === 'racing') ApexFeatures.openEmotes();
   if (e.code==='KeyU' && window.ApexSessionData?.verified===true && ['admin','owner'].includes(window.ApexSessionData.role)) ApexFeatures.openAdmin();
