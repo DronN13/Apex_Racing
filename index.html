@@ -2892,8 +2892,8 @@ const Auth={
    document.getElementById('account-error').textContent='Не удалось восстановить вход. Сессия сохранена — проверь соединение и попробуй ещё раз.';
   }
  },
- enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip-balance').textContent=Number(this.account.coins||0).toLocaleString('ru-RU')+' 🪙';document.getElementById('account-chip').style.display='flex';const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(this.account.role)?'inline-flex':'none';updateCoinCounter();UI.showMainMenu();ApexPresence.start();ApexCoinSync.start();ApexPrivateAssets.loadPublishedStickers().then(()=>{if((Save.decals||[]).some(d=>String(d.id||'').startsWith('custom_'))||(Save.customParts||[]).length)createPlayerEntity();}).catch(()=>{});},
- async logout(){if(window.ApexTestMode?.active){window.ApexTestMode.stop();return;}ApexPresence.stop();ApexCoinSync.stop();if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
+ enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip-balance').textContent=window.ApexFormatCoins?.()||Number(this.account.coins||0).toLocaleString('ru-RU')+' 🪙';document.getElementById('account-chip').style.display='flex';const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(this.account.role)?'inline-flex':'none';updateCoinCounter();UI.showMainMenu();ApexPresence.start();ApexCoinSync.start();ApexInventorySync.start();document.getElementById('account-chip-balance').textContent=ApexFormatCoins();ApexInventorySync.start();document.getElementById('account-chip-balance').textContent=ApexFormatCoins();ApexPrivateAssets.loadPublishedStickers().then(()=>{if((Save.decals||[]).some(d=>String(d.id||'').startsWith('custom_'))||(Save.customParts||[]).length)createPlayerEntity();}).catch(()=>{});},
+ async logout(){if(window.ApexTestMode?.active){window.ApexTestMode.stop();return;}ApexPresence.stop();ApexCoinSync.stop();ApexInventorySync.stop();ApexInventorySync.stop();if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
  isLoggedIn(){return !!this.account;}
 };
 const ApexCoinSync=(()=>{
@@ -2916,6 +2916,23 @@ const ApexCoinSync=(()=>{
  }
  return {start,stop};
 })();
+const ApexInventorySync=(()=>{
+ let channel=null;
+ function stop(){if(channel){apexSupabase.removeChannel(channel);channel=null;}}
+ function start(){
+  stop();const id=Auth.account?.id;if(!id||window.ApexTestMode?.active)return;
+  channel=apexSupabase.channel('apex-inventory:'+id)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'player_inventory',filter:'user_id=eq.'+id},async payload=>{
+    const item=payload.new?.item_id;if(!item)return;
+    window.ApexSessionData=window.ApexSessionData||{};
+    const owned=new Set(window.ApexSessionData.inventory||[]);owned.add(item);window.ApexSessionData.inventory=[...owned];
+    if(window.ApexShop?.refreshInventory)await window.ApexShop.refreshInventory();
+    if(typeof toast==='function')toast('Получен подарок: '+item);
+   }).subscribe();
+ }
+ return {start,stop};
+})();
+window.ApexFormatCoins=()=>window.ApexSessionData?.verified===true&&['admin','owner'].includes(window.ApexSessionData.role)?'∞ 🪙':Number(Auth.account?.coins??window.ApexSessionData?.coins??0).toLocaleString('ru-RU')+' 🪙';
 window.ApexTestMode={
  active:false,originalAccount:null,originalSession:null,originalSave:null,
  start(){
@@ -2951,7 +2968,7 @@ window.ApexTestMode={
   this.originalAccount=null;this.originalSession=null;this.originalSave=null;
   const banner=document.getElementById('apex-test-banner');if(banner){banner.classList.add('hidden');banner.style.removeProperty('display');}
   const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(Auth.account?.role)?'inline-flex':'none';
-  document.getElementById('account-chip-name').textContent='👤 '+(Auth.account?.username||'Игрок');document.getElementById('account-chip-balance').textContent=Number(Auth.account?.coins||0).toLocaleString('ru-RU')+' 🪙';
+  document.getElementById('account-chip-name').textContent='👤 '+(Auth.account?.username||'Игрок');document.getElementById('account-chip-balance').textContent=window.ApexFormatCoins?.()||Number(Auth.account?.coins||0).toLocaleString('ru-RU')+' 🪙';
   createPlayerEntity();updateCoinCounter();UI.showMainMenu();ApexPresence.start();ApexCoinSync.start();
   toast('Тестовый режим завершён. Возвращён основной аккаунт.');
  }
