@@ -207,6 +207,7 @@
     <button class="btn btn-primary" onclick="UI.openPreRace()">🏁 Начать гонку</button>
     <button class="btn" onclick="Multiplayer.open()">🌐 Мультиплеер</button>
     <button class="btn" onclick="ApexFeatures.openPlayers()">👥 Игроки</button>
+    <button class="btn btn-primary" onclick="Game.startPractice()">🛠️ Тестовая площадка</button>
     <button class="btn" onclick="UI.openTracks()">🛣️ Выбрать трассу</button>
     <button class="btn" onclick="UI.openCars()">🚗 Выбрать автомобиль</button>
     <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
@@ -1847,13 +1848,16 @@ function updatePlayerPhysics(dt) {
   if (curT > 0.42 && curT < 0.62) checkpointPassed = true;
   if (playerCar.lastT > 0.85 && curT < 0.15 && checkpointPassed) {
     checkpointPassed = false;
-    if (lapTimer < bestLap) {
-      bestLap = lapTimer;
-      const tid = activeTrack.def.id;
-      if (!Save.bestTimes[tid] || bestLap < Save.bestTimes[tid]) { Save.bestTimes[tid] = bestLap; persistSave(); }
+    if(raceCfg.practice){currentLap++;lapTimer=0;}
+    else {
+      if (lapTimer < bestLap) {
+        bestLap = lapTimer;
+        const tid = activeTrack.def.id;
+        if (!Save.bestTimes[tid] || bestLap < Save.bestTimes[tid]) { Save.bestTimes[tid] = bestLap; persistSave(); }
+      }
+      if (currentLap >= raceCfg.laps) finishRace();
+      else { currentLap++; lapTimer = 0; toast(`КРУГ ${currentLap} / ${raceCfg.laps}`); Sound.beep(880, 0.22); }
     }
-    if (currentLap >= raceCfg.laps) finishRace();
-    else { currentLap++; lapTimer = 0; toast(`КРУГ ${currentLap} / ${raceCfg.laps}`); Sound.beep(880, 0.22); }
   }
   playerCar.lastT = curT; playerCar.totalProgress = (currentLap - 1) + curT;
 }
@@ -2114,6 +2118,7 @@ const Game = {
   _timers: [],
   clearTimers() { this._timers.forEach(t => clearTimeout(t)); this._timers = []; },
   startRaceFromUI() {
+    raceCfg.practice=false;
     Save.trackId = document.getElementById('pr-track').value;
     Save.carId = document.getElementById('pr-car').value;
     raceCfg.laps = parseInt(document.getElementById('pr-laps').value, 10) || 3;
@@ -2123,13 +2128,14 @@ const Game = {
     persistSave();
     this.launchRace();
   },
+  startPractice(){raceCfg.practice=true;raceCfg.laps=999999;raceCfg.diff='easy';raceCfg.weather='clear';Save.trackId='test_park';persistSave();this.launchRace();},
   launchRace() {
     this.clearTimers();
     Sound.init();
     UI.hideAll();
     garageGroup.visible = false; worldGroup.visible = true;
     buildTrack(getTrackDef(Save.trackId));
-    createPlayerEntity(); createAIEntities();
+    createPlayerEntity(); if(raceCfg.practice){aiCars.forEach(a=>scene.remove(a.mesh.root));aiCars=[];}else createAIEntities();
     const s0 = activeTrack.samples[0];
     playerCar.pos.copy(s0.p); playerCar.pos.y += 0.1;
     playerCar.yaw = Math.atan2(s0.tan.x, s0.tan.z);
@@ -2142,6 +2148,7 @@ const Game = {
     const b1 = document.getElementById('sl-1'), b2 = document.getElementById('sl-2'), b3 = document.getElementById('sl-3');
     b1.className = b2.className = b3.className = 'light-bulb';
     sl.classList.remove('hidden');
+    if(raceCfg.practice){Mode='racing';sl.classList.add('hidden');toast('Свободная тестовая площадка. Езжай и проверяй машину!');return;}
     this._timers.push(setTimeout(() => { b1.classList.add('light-red'); Sound.beep(420, 0.2); }, 300));
     this._timers.push(setTimeout(() => { b2.classList.add('light-yellow'); Sound.beep(540, 0.2); }, 1100));
     this._timers.push(setTimeout(() => {
