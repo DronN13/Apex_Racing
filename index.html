@@ -2717,6 +2717,11 @@ const ApexPrivateAssets={
   return result.url;
  },
  async loadImage(element,path){const url=await this.getSignedUrl(path);element.src=url;return url;},
+ async manage(action,path=''){
+  const {data}=await apexSupabase.auth.getSession();if(!data.session)throw new Error('Требуется вход в аккаунт.');
+  const response=await fetch(SUPABASE_URL+'/functions/v1/apex-private-asset',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+data.session.access_token},body:JSON.stringify({action,path})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||'Ошибка управления файлами.');return result;
+ },
  async upload(path,file){
   const {data}=await apexSupabase.auth.getSession();if(!data.session)throw new Error('Требуется вход в аккаунт.');
   const signedResponse=await fetch(SUPABASE_URL+'/functions/v1/apex-private-asset',{
