@@ -2464,8 +2464,7 @@ const ApexShop = {
         canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId);});
         canvas.addEventListener('pointermove',e=>{if(!dragging||!model)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;model.root.rotation.y+=dx*.012;model.root.rotation.x=Math.max(-.65,Math.min(.65,model.root.rotation.x+dy*.009));});
         const stopDrag=()=>{dragging=false;};canvas.addEventListener('pointerup',stopDrag);canvas.addEventListener('pointercancel',stopDrag);canvas.addEventListener('lostpointercapture',stopDrag);
-        const animate=()=>{if(!root.isConnected||!root.classList.contains('apex-shop-showroom'))return;frame=requestAnimationFrame(animate);if(model&&!dragging)model.root.rotation.y+=.003;renderer.render(scene,camera);};animate();
-        window.__apexCarsShowroomFrame=frame;
+        const animate=()=>{if(!root.isConnected||!root.classList.contains('apex-shop-showroom'))return;frame=requestAnimationFrame(animate);window.__apexCarsShowroomFrame=frame;if(model&&!dragging)model.root.rotation.y+=.003;renderer.render(scene,camera);};animate();
         drawInfo();
       }catch(e){descEl.textContent='Не удалось создать 3D-предпросмотр: '+e.message;}
       drawList();
@@ -2473,13 +2472,14 @@ const ApexShop = {
     };
     const leaveCarsShowroom=()=>{
       if(window.__apexCarsShowroomFrame)cancelAnimationFrame(window.__apexCarsShowroomFrame);
+      if(window.__apexCarsShowroomResize){window.removeEventListener('resize',window.__apexCarsShowroomResize);window.__apexCarsShowroomResize=null;}
       if(window.__apexCarsShowroomRenderer){try{window.__apexCarsShowroomRenderer.dispose();window.__apexCarsShowroomRenderer.forceContextLoss();}catch(_){ }window.__apexCarsShowroomRenderer=null;}
       document.getElementById('apex-cars-showroom-stage')?.remove();
       root.classList.remove('apex-shop-showroom');root.style.background='rgba(0,0,0,.76)';
       document.getElementById('main-menu')?.classList.remove('showroom-mode');
       const panel=root.firstElementChild,heading=panel.querySelector('h2'),close=panel.querySelector('#apex-shop-close'),intro=panel.querySelector('p');
       panel.style.cssText='width:min(1080px,96vw);max-height:90vh;overflow:auto;padding:clamp(14px,2.5vw,24px);margin:auto';
-      heading.textContent='МАГАЗИН';heading.style.marginLeft='';panel.querySelector('div:first-child').style.cssText='';close.textContent='✕';close.title='';close.removeAttribute('aria-label');close.style.cssText='';close.onclick=()=>{if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }}root.remove();};
+      heading.textContent='МАГАЗИН';heading.style.marginLeft='';panel.querySelector('div:first-child').style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px';close.textContent='✕';close.title='';close.removeAttribute('aria-label');close.style.cssText='';close.onclick=()=>{if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }}root.remove();};
       intro.style.display='';panel.querySelector('#apex-shop-tabs').style.display='flex';preview.style.display='none';
       grid.className='grid-3';grid.style.cssText='';
       renderTab('packs');
