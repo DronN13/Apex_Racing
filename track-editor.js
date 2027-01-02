@@ -1,4 +1,4 @@
-/* Apex Racing: редактор карт. Карты хранятся в этом браузере отдельно для каждого аккаунта. */
+/* Apex Racing: Track Editor. Maps are stored locally for each account. */
 (() => {
 'use strict';
 const S = window.ApexScenery;
@@ -7,19 +7,19 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const owner = () => String(window.ApexSessionData?.username || (typeof Auth !== 'undefined' && Auth.account?.username) || 'guest').toLowerCase();
 const key = () => 'apex_maps_v2:' + owner();
 
-const sample = () => ({ format:'apex-track', version:2, id:'custom_' + Date.now().toString(36), name:'Моя трасса', theme:'forest', road:'asphalt', width:14,
+const sample = () => ({ format:'apex-track', version:2, id:'custom_' + Date.now().toString(36), name:'My Track', theme:'forest', road:'asphalt', width:14,
   trees:1, mountains:true, points:[[-90,0,-70],[0,0,-100],[90,0,-65],[105,3,30],[35,5,60],[10,2,15],[-40,0,80],[-110,0,40]],
   startT:0, spawnT:.985, checkpoints:[.25,.5,.75], decorations:[] });
 
-// Всё, что приходит из файла или хранилища, проверяется
+// Validate all data loaded from files or local storage
 function clean(d) {
   const num = (v,a,b,f) => Number.isFinite(+v) ? Math.max(a,Math.min(b,+v)) : f;
   const t = v => num(v,0,.9999,0);
-  if (!d || d.format !== 'apex-track' || !Array.isArray(d.points) || d.points.length < 4) throw Error('Это не карта Apex или в ней меньше 4 точек');
+  if (!d || d.format !== 'apex-track' || !Array.isArray(d.points) || d.points.length < 4) throw Error('This is not a valid Apex track or it has fewer than 4 points.');
   return {
     format:'apex-track', version:2,
     id: /^custom_[a-z0-9]{1,24}$/.test(d.id) ? d.id : 'custom_' + Date.now().toString(36),
-    name: String(d.name || 'Без названия').replace(/[<>&"'`]/g,'').slice(0,40) || 'Без названия',
+    name: String(d.name || 'Untitled').replace(/[<>&"'`]/g,'').slice(0,40) || 'Untitled',
     theme: Object.hasOwn(S.THEMES,d.theme) ? d.theme : 'forest',
     road: Object.hasOwn(S.ROADS,d.road) ? d.road : 'asphalt',
     width: num(d.width,8,28,14), trees: num(d.trees,0,2,1), mountains: d.mountains !== false,
@@ -36,12 +36,12 @@ function list() {
 }
 function store(maps) { try { localStorage.setItem(key(), JSON.stringify(maps)); return true; } catch (_) { return false; } }
 
-// Карта → описание трассы, которое понимает игра
+// Convert an editor map into the track format used by the game
 function toTrack(m) {
   const th = S.THEMES[m.theme];
   const curve = new THREE.CatmullRomCurve3(m.points.map(p => new THREE.Vector3(...p)), true, 'catmullrom', .5);
-  return { id:m.id, name:m.name, country:'Моя карта', desc:'Собрана в редакторе. Видна только в вашем аккаунте на этом устройстве.',
-    local:true, custom:true, roadWidth:m.width, road:m.road, theme:m.theme, lengthLabel:(curve.getLength()/1000).toFixed(1) + ' км',
+  return { id:m.id, name:m.name, country:'Custom Track', desc:'Created in the Track Editor. Only visible to your account on this device.',
+    local:true, custom:true, roadWidth:m.width, road:m.road, theme:m.theme, lengthLabel:(curve.getLength()/1000).toFixed(1) + ' km',
     skyColor:th.sky, fogColor:th.fog, groundColor:parseInt(th.ground.slice(1),16), treeDensity:m.trees, noMountains:!m.mountains,
     points:m.points, startT:m.startT, spawnT:m.spawnT, checkpointT:m.checkpoints, decorations:m.decorations };
 }
@@ -51,7 +51,7 @@ window.ApexMaps = {
   track: id => { const m = (draft && draft.id === id) ? draft : list().find(x => x.id === id); return m ? toTrack(m) : null; }
 };
 
-// ---------------- состояние редактора ----------------
+// ---------------- editor state ----------------
 let map, undo = [], redo = [], tool = 'road', decor = 'pine', selected = -1;
 let scene, camera, renderer, root, marks, ground, built, running = false, raf = 0;
 const view = { yaw:0, pitch:1.0, dist:330, target:null };
@@ -79,30 +79,35 @@ function ui() {
   if ($('me')) return;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'me';
-  const opts = o => Object.entries(o).map(([k,v]) => `<option value="${k}">${v.name || v}</option>`).join('');
+  const labels = {
+    themes:{forest:'Forest',autumn:'Autumn',winter:'Winter',desert:'Desert',sakura:'Sakura',coast:'Sunset Coast',night:'Night City'},
+    roads:{asphalt:'Asphalt',concrete:'Concrete',gravel:'Gravel',dirt:'Dirt',sand:'Sand',snow:'Snow',ice:'Ice',neon:'Neon'},
+    decor:{pine:'Pine Tree',oak:'Oak Tree',birch:'Birch Tree',autumn:'Autumn Tree',sakura:'Sakura Tree',palm:'Palm Tree',cactus:'Cactus',bush:'Bush',rock:'Rock',tires:'Tire Stack',cone:'Cone',barrier:'Concrete Barrier',hay:'Hay Bale',flag:'Flag',lamp:'Lamp',billboard:'Billboard',tent:'Tent',stand:'Grandstand',house:'House',ramp:'Ramp'}
+  };
+  const opts = (o, names) => Object.entries(o).map(([k,v]) => `<option value="${k}">${names[k] || v.name || v}</option>`).join('');
   el.innerHTML = `<div id="me-top">
-    <button id="me-back">← В меню</button>
-    <button data-tool="road">🛣️ Дорога</button><button data-tool="decor">🌲 Декорации</button><button data-tool="erase">🧽 Ластик</button>
-    <button id="me-undo" title="Отменить">↶</button><button id="me-redo" title="Повторить">↷</button><button id="me-top-view">Вид сверху</button>
-    <button id="me-drive" class="go">▶ Проехать</button><span id="me-status"></span></div>
+    <button id="me-back">← Main Menu</button>
+    <button data-tool="road">🛣️ Road</button><button data-tool="decor">🌲 Decorations</button><button data-tool="erase">🧽 Eraser</button>
+    <button id="me-undo" title="Undo">↶</button><button id="me-redo" title="Redo">↷</button><button id="me-top-view">Top View</button>
+    <button id="me-drive" class="go">▶ Drive</button><span id="me-status"></span></div>
     <div id="me-stage"><canvas id="me-view"></canvas><div id="me-hint"></div></div>
     <aside id="me-side">
-      <label>Название</label><input id="me-name" type="text" maxlength="40">
-      <label>Местность</label><select id="me-theme">${opts(S.THEMES)}</select>
-      <label>Покрытие дороги</label><select id="me-road">${opts(S.ROADS)}</select>
-      <label>Ширина дороги: <b id="me-width-v"></b></label><input id="me-width" type="range" min="8" max="28" step="1">
-      <label>Деревья по краям: <b id="me-trees-v"></b></label><input id="me-trees" type="range" min="0" max="2" step=".1">
-      <label><input id="me-mountains" type="checkbox" style="width:auto"> Горы на горизонте</label>
-      <div id="me-point"><label>Высота выбранной точки: <b id="me-height-v"></b></label><input id="me-height" type="range" min="-12" max="40" step=".5"></div>
-      <div id="me-decor"><label>Что ставить</label><select id="me-decor-type">${opts(S.DECOR)}</select></div>
-      <label>Карта</label>
+      <label>Track Name</label><input id="me-name" type="text" maxlength="40">
+      <label>Environment</label><select id="me-theme">${opts(S.THEMES, labels.themes)}</select>
+      <label>Road Surface</label><select id="me-road">${opts(S.ROADS, labels.roads)}</select>
+      <label>Road Width: <b id="me-width-v"></b></label><input id="me-width" type="range" min="8" max="28" step="1">
+      <label>Trees Along the Road: <b id="me-trees-v"></b></label><input id="me-trees" type="range" min="0" max="2" step=".1">
+      <label><input id="me-mountains" type="checkbox" style="width:auto"> Mountains on the Horizon</label>
+      <div id="me-point"><label>Selected Point Height: <b id="me-height-v"></b></label><input id="me-height" type="range" min="-12" max="40" step=".5"></div>
+      <div id="me-decor"><label>Place Object</label><select id="me-decor-type">${opts(S.DECOR, labels.decor)}</select></div>
+      <label>Track</label>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-        <button id="me-save" class="go">💾 В игру</button><button id="me-new">Новая</button>
-        <button id="me-export">⬇ На компьютер</button><button id="me-import">⬆ Загрузить</button>
-        <button id="me-reverse">⇄ Направление</button><button id="me-decorate">✨ Украсить</button>
+        <button id="me-save" class="go">💾 Save to Game</button><button id="me-new">New</button>
+        <button id="me-export">⬇ Export</button><button id="me-import">⬆ Import</button>
+        <button id="me-reverse">⇄ Reverse Direction</button><button id="me-decorate">✨ Auto Decorate</button>
       </div>
       <input id="me-file" type="file" accept=".json,application/json" hidden>
-      <label>Мои карты (видны только вам, на этом устройстве)</label><div id="me-maps"></div>
+      <label>My Tracks (only you can see these on this device)</label><div id="me-maps"></div>
     </aside><div id="me-menu"></div>`;
   document.body.appendChild(el);
 
@@ -113,7 +118,7 @@ function ui() {
   $('me-top-view').onclick = () => { view.yaw = 0; view.pitch = 1.53; frame(); };
   $('me-drive').onclick = drive;
   const change = (id, ev, fn) => $(id).addEventListener(ev, e => fn(e.target));
-  change('me-name','change', t => { remember(); map.name = t.value.replace(/[<>&"'`]/g,'') || 'Без названия'; });
+  change('me-name','change', t => { remember(); map.name = t.value.replace(/[<>&"'`]/g,'') || 'Untitled'; });
   change('me-theme','change', t => { remember(); map.theme = t.value; rebuild(); });
   change('me-road','change', t => { remember(); map.road = t.value; rebuild(); });
   change('me-width','change', t => { remember(); map.width = +t.value; syncPanel(); rebuild(); });
@@ -157,55 +162,55 @@ function ui() {
 
 function syncPanel() {
   $('me-name').value = map.name; $('me-theme').value = map.theme; $('me-road').value = map.road;
-  $('me-width').value = map.width; $('me-width-v').textContent = map.width + ' м';
+  $('me-width').value = map.width; $('me-width-v').textContent = map.width + ' m';
   $('me-trees').value = map.trees; $('me-trees-v').textContent = map.trees.toFixed(1);
   $('me-mountains').checked = map.mountains;
   $('me-point').style.display = selected >= 0 ? '' : 'none';
-  if (selected >= 0) { $('me-height').value = map.points[selected][1]; $('me-height-v').textContent = map.points[selected][1] + ' м'; }
+  if (selected >= 0) { $('me-height').value = map.points[selected][1]; $('me-height-v').textContent = map.points[selected][1] + ' m'; }
   $('me-decor').style.display = tool === 'decor' ? '' : 'none';
   document.querySelectorAll('#me [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
   $('me-hint').textContent = {
-    road:'ЛКМ: добавить или перетащить точку дороги. ПКМ по трассе (или долгое нажатие): старт-финиш, контрольная точка, спавн. Тяните ПКМ — вращение, колесо — масштаб, WASD — движение.',
-    decor:'ЛКМ по земле: поставить выбранный объект. ПКМ по объекту: повернуть, увеличить, удалить.',
-    erase:'Нажмите на точку, метку или объект, чтобы удалить.'
+    road:'Left-click: add or drag a road point. Right-click the track (or long-press): set start/finish, checkpoint, or spawn. Drag with right mouse button to rotate. Scroll to zoom. WASD to move.',
+    decor:'Left-click the ground to place the selected object. Right-click an object to rotate, resize, or delete it.',
+    erase:'Click a point, marker, or object to delete it.'
   }[tool];
   const box = $('me-maps'); box.textContent = '';
   for (const m of list()) {
     const row = document.createElement('div'); row.className = 'me-map';
     const open = document.createElement('button'); open.textContent = m.name; open.onclick = () => { remember(); map = clone(m); selected = -1; syncPanel(); rebuild(); frame(); };
-    const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = () => { if (confirm('Удалить карту «' + m.name + '»?')) { store(list().filter(x => x.id !== m.id)); syncPanel(); } };
+    const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = () => { if (confirm('Delete track "' + m.name + '"?')) { store(list().filter(x => x.id !== m.id)); syncPanel(); } };
     row.append(open, del); box.append(row);
   }
-  if (!box.children.length) box.textContent = 'Пока нет сохранённых карт.';
+  if (!box.children.length) box.textContent = 'No saved tracks yet.';
 }
 const status = text => { $('me-status').textContent = text; };
 
 function save() {
   const maps = list().filter(x => x.id !== map.id); maps.unshift(clone(map));
-  status(store(maps.slice(0,40)) ? 'Сохранено. Карта появилась в выборе трасс.' : 'Не удалось сохранить: память браузера заполнена. Скачайте файл.');
+  status(store(maps.slice(0,40)) ? 'Saved. The track is now available in Track Selection.' : 'Could not save: browser storage is full. Export the track to a file.');
   syncPanel();
 }
 function exportFile() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(map, null, 2)], { type:'application/json' })), a = document.createElement('a');
   a.href = url; a.download = (map.name || 'track').replace(/[^a-z0-9а-яё_-]+/gi,'-') + '.json'; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000); status('Файл карты скачан');
+  setTimeout(() => URL.revokeObjectURL(url), 1000); status('Track file exported');
 }
 function importFile(e) {
   const file = e.target.files?.[0]; e.target.value = '';
   if (!file) return;
-  if (file.size > 500000) return status('Файл слишком большой');
+  if (file.size > 500000) return status('File is too large');
   const reader = new FileReader();
-  reader.onload = () => { try { const m = clean(JSON.parse(reader.result)); remember(); map = m; selected = -1; syncPanel(); rebuild(); frame(); status('Карта загружена'); } catch (err) { status('Ошибка: ' + err.message); } };
+  reader.onload = () => { try { const m = clean(JSON.parse(reader.result)); remember(); map = m; selected = -1; syncPanel(); rebuild(); frame(); status('Track imported'); } catch (err) { status('Error: ' + err.message); } };
   reader.readAsText(file);
 }
 function drive() {
-  if (typeof Multiplayer !== 'undefined' && Multiplayer.room) return status('Сначала выйдите из сетевой комнаты');
+  if (typeof Multiplayer !== 'undefined' && Multiplayer.room) return status('Leave the multiplayer room first.');
   draft = clone(map); close();
   Save.trackId = map.id; raceCfg.practice = false; raceCfg.laps = 3; raceCfg.diff = 'medium'; raceCfg.weather = 'clear';
   Game.launchRace();
 }
 
-// ---------------- сцена ----------------
+// ---------------- scene ----------------
 const curveOf = () => new THREE.CatmullRomCurve3(map.points.map(p => new THREE.Vector3(...p)), true, 'catmullrom', .5);
 const at = t => curveOf().getPointAt(((t % 1) + 1) % 1);
 function nearestT(p) {
@@ -223,7 +228,7 @@ function rebuild() {
     const th = S.THEMES[map.theme];
     scene.background = new THREE.Color(th.sky);
     drawMarks();
-    status('Длина ' + (built.length/1000).toFixed(2) + ' км, контрольных точек: ' + map.checkpoints.length);
+    status('Length ' + (built.length/1000).toFixed(2) + ' km, checkpoints: ' + map.checkpoints.length);
   }, 30);
 }
 function label(text, color) {
@@ -239,7 +244,7 @@ function drawMarks() {
   if (tool !== 'decor') map.points.forEach((p,i) => add(String(i+1), i === selected ? '#16a34a' : '#ea580c', new THREE.Vector3(...p), { kind:'point', i }, 2));
   add('🏁', '#dc2626', at(map.startT), { kind:'start' }, 9);
   add('S', '#7c3aed', at(map.spawnT), { kind:'spawn' }, 6);
-  map.checkpoints.forEach((t,i) => add('К', '#0284c7', at(t), { kind:'checkpoint', i }, 8));
+  map.checkpoints.forEach((t,i) => add('C', '#0284c7', at(t), { kind:'checkpoint', i }, 8));
 }
 function frame() {
   const b = new THREE.Box3().setFromPoints(map.points.map(p => new THREE.Vector3(...p))), size = b.getSize(new THREE.Vector3());
@@ -261,13 +266,13 @@ function loop() {
   renderer.render(scene, camera);
 }
 
-// ---------------- мышь и касания ----------------
+// ---------------- mouse and touch input ----------------
 function ray(e) {
   const r = $('me-view').getBoundingClientRect(), rc = new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1), camera); return rc;
 }
 function groundPoint(e, y=0) { const p = new THREE.Vector3(); return ray(e).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0), -y), p) ? p : null; }
-// Метка или объект под курсором
+// Marker or object under the cursor
 function pick(e) {
   const r = $('me-view').getBoundingClientRect(), v = new THREE.Vector3();
   const screen = p => { v.copy(p).project(camera); return Math.hypot((v.x+1)/2*r.width - (e.clientX-r.left), (1-v.y)/2*r.height - (e.clientY-r.top)); };
@@ -279,7 +284,7 @@ function pick(e) {
   return best;
 }
 function removePoint(i) {
-  if (map.points.length <= 4) return status('В трассе должно быть хотя бы 4 точки');
+  if (map.points.length <= 4) return status('A track must have at least 4 points.');
   remember(); map.points.splice(i,1); selected = -1; syncPanel(); rebuild();
 }
 function erase(hit) {
@@ -287,12 +292,12 @@ function erase(hit) {
   if (hit.kind === 'point') return removePoint(hit.i);
   if (hit.kind === 'checkpoint') { remember(); map.checkpoints.splice(hit.i,1); }
   else if (hit.kind === 'decor') { remember(); map.decorations.splice(hit.i,1); }
-  else return status('Старт-финиш и спавн не удаляются, их можно только переставить');
+  else return status('The start/finish and spawn markers cannot be deleted, only moved.');
   rebuild();
 }
 function addPoint(p) {
-  if (map.points.length >= 80) return status('Не больше 80 точек');
-  // Вставляем в тот участок, который ближе всего к нажатию
+  if (map.points.length >= 80) return status('Maximum of 80 road points reached.');
+  // Insert the point into the nearest road segment
   let best = 0, d = Infinity;
   map.points.forEach((a,i) => {
     const b = map.points[(i+1)%map.points.length], dx = b[0]-a[0], dz = b[2]-a[2];
@@ -301,7 +306,7 @@ function addPoint(p) {
   });
   const y = (map.points[best][1] + map.points[(best+1)%map.points.length][1]) / 2;
   remember();
-  // Метки остаются на своих местах дороги
+  // Keep track markers in their current road positions
   const where = [map.startT, map.spawnT, ...map.checkpoints].map(at);
   map.points.splice(best+1, 0, [+p.x.toFixed(1), +y.toFixed(1), +p.z.toFixed(1)]);
   const t = where.map(w => nearestT(w).t);
@@ -314,14 +319,14 @@ function menu(e) {
   const on = p ? nearestT(p) : null;
   if (hit?.kind === 'decor') {
     const o = map.decorations[hit.i];
-    items.push(['↻ Повернуть', () => o.rot = (o.rot + Math.PI/8) % (Math.PI*2)], ['＋ Больше', () => o.scale = Math.min(3, o.scale*1.25)],
-      ['－ Меньше', () => o.scale = Math.max(.4, o.scale/1.25)], ['🗑 Удалить', () => map.decorations.splice(hit.i,1)]);
-  } else if (hit?.kind === 'checkpoint') items.push(['🗑 Убрать контрольную точку', () => map.checkpoints.splice(hit.i,1)]);
-  else if (hit?.kind === 'point') items.push(['🗑 Удалить точку дороги', () => { if (map.points.length > 4) { map.points.splice(hit.i,1); selected = -1; } }]);
+    items.push(['↻ Rotate', () => o.rot = (o.rot + Math.PI/8) % (Math.PI*2)], ['＋ Enlarge', () => o.scale = Math.min(3, o.scale*1.25)],
+      ['－ Shrink', () => o.scale = Math.max(.4, o.scale/1.25)], ['🗑 Delete', () => map.decorations.splice(hit.i,1)]);
+  } else if (hit?.kind === 'checkpoint') items.push(['🗑 Remove Checkpoint', () => map.checkpoints.splice(hit.i,1)]);
+  else if (hit?.kind === 'point') items.push(['🗑 Delete Road Point', () => { if (map.points.length > 4) { map.points.splice(hit.i,1); selected = -1; } }]);
   if (on && on.dist < map.width * 1.2) items.push(
-    ['🚩 Контрольная точка', () => { if (map.checkpoints.length < 20) map.checkpoints.push(on.t); }],
-    ['🏁 Старт-финиш', () => { map.startT = on.t; map.spawnT = (on.t + .985) % 1; }],
-    ['🚗 Спавн здесь', () => map.spawnT = on.t]);
+    ['🚩 Add Checkpoint', () => { if (map.checkpoints.length < 20) map.checkpoints.push(on.t); }],
+    ['🏁 Set Start / Finish', () => { map.startT = on.t; map.spawnT = (on.t + .985) % 1; }],
+    ['🚗 Set Spawn Here', () => map.spawnT = on.t]);
   if (!items.length) return hideMenu();
   const m = $('me-menu'); m.textContent = '';
   for (const [text, fn] of items) { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { remember(); fn(); hideMenu(); syncPanel(); rebuild(); }; m.append(b); }
@@ -380,13 +385,13 @@ function up(e) {
     if (p.hit?.kind === 'point') { selected = p.hit.i; syncPanel(); drawMarks(); }
     else if (!p.hit && g) addPoint(g);
   } else if (g) {
-    if (map.decorations.length >= 600) return status('Не больше 600 объектов');
+    if (map.decorations.length >= 600) return status('Maximum of 600 decorations reached.');
     remember(); map.decorations.push({ type:decor, x:+g.x.toFixed(1), z:+g.z.toFixed(1), rot:+(Math.random()*6.28).toFixed(2), scale:1 });
     if (['stand','billboard','tent','ramp','barrier','house'].includes(decor)) { const n = nearestT(g), q = at(n.t); map.decorations.at(-1).rot = Math.atan2(q.x-g.x, q.z-g.z); }
     rebuild();
   }
 }
-// Расставляет трибуны, щиты, флаги и шины вдоль трассы
+// Place stands, signs, flags, and tires along the track
 function decorate() {
   remember();
   const c = curveOf(), len = c.getLength(), rnd = S.random(Date.now());
