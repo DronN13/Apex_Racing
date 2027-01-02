@@ -1992,9 +1992,10 @@ function updatePlayerPhysics(dt) {
       const dx=playerCar.pos.x-tube.x,dz=playerCar.pos.z-tube.z;
       const localX=dx*Math.cos(tube.yaw)-dz*Math.sin(tube.yaw);
       const localZ=dx*Math.sin(tube.yaw)+dz*Math.cos(tube.yaw);
-      if(Math.abs(localZ)<=tube.halfLength-1.2 && playerCar.pos.y<7.5){
+      const absLocalX=Math.abs(localX);
+      if(absLocalX<=tube.radius+1.8 && Math.abs(localZ)<=tube.halfLength-1.2 && playerCar.pos.y<7.5){
         const limit=tube.radius-1.55;
-        if(Math.abs(localX)>limit){
+        if(absLocalX>limit){
           const side=Math.sign(localX)||1;
           playerCar.pos.x-=Math.cos(tube.yaw)*side*(Math.abs(localX)-limit);
           playerCar.pos.z+=Math.sin(tube.yaw)*side*(Math.abs(localX)-limit);
@@ -2112,7 +2113,7 @@ function updatePlayerPhysics(dt) {
   const dotTan = fwd.dot(cl.sample.tan);
   const wwBanner = document.getElementById('wrong-way-banner');
   const wwSub = document.getElementById('wrong-way-sub');
-  if (Mode === 'racing' && !raceCfg.practice && !activeTrack.driveTubes?.length && dotTan < -0.35 && fwdSpeed > 2.5) {
+  if (Mode === 'racing' && activeTrack.def?.id !== 'test_park' && !raceCfg.practice && !activeTrack.driveTubes?.length && dotTan < -0.35 && fwdSpeed > 2.5) {
     wrongWayTimer += dt;
     if (wwBanner) wwBanner.classList.remove('hidden');
     const leftSec = Math.max(0, 3.2 - wrongWayTimer).toFixed(1);
