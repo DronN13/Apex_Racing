@@ -71,7 +71,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
 <script src="car-models.js?v=20270102.34"></script>
 <script src="scenery.js?v=20270102.1"></script>
-<script src="physics.js?v=20270102.2"></script>
+<script src="physics.js?v=20270102.35"></script>
+<script src="ai.js?v=20270102.35"></script>
 <style>
   :root {
     --accent: #ef4444;
@@ -1803,7 +1804,7 @@ function createAIEntities() {
       lane: prof.preferredLane, preferredLane: prof.preferredLane,
       steerGain: prof.steerGain, mass: prof.mass, weave: prof.weave,
       targetSpeed: prof.baseSpeed * diffMul,
-      lap: 1, totalProgress: 0, lastT: startIdx / activeTrack.samples.length,
+      lap: startIdx > activeTrack.samples.length / 2 ? 0 : 1, totalProgress: 0, lastT: startIdx / activeTrack.samples.length, wheelBase: def.wheelBase,
       stunTimer: 0, trackIndex: startIdx, weavePhase: Math.random() * Math.PI * 2
     });
     mesh.root.position.copy(p); mesh.root.rotation.y = yaw;
@@ -1966,7 +1967,7 @@ function updatePlayerPhysics(dt) {
     const pad=activeTrack.jumpPads.find(p=>{const dx=playerCar.pos.x-p.x,dz=playerCar.pos.z-p.z;return dx*dx+dz*dz<p.r*p.r;});
     if(pad){const lateralLaunch=playerCar.vel.dot(cl.sample.right);playerCar.jumpVelocity=Math.max(8,Math.abs(fwdSpeed)*pad.power*.72);playerCar.airRollRate=THREE.MathUtils.clamp(playerCar.steer*0.7+lateralLaunch*.04,-1.2,1.2);playerCar.airPitchRate=.28;playerCar.wasAirborne=true;playerCar.jumpCooldown=1.1;}
   }
-  const airborne=playerCar.jumpVelocity!==0||playerCar.pos.y>groundY+.12;
+  const airborne=playerCar.jumpVelocity!==0||playerCar.pos.y>groundY+.9;   // спуск — это не полёт
   playerCar.airborne=airborne;
   if(airborne){
     playerCar.pos.y+=playerCar.jumpVelocity*dt;
@@ -2175,142 +2176,7 @@ function updatePlayerPhysics(dt) {
 }
 function updateAI(dt) {
   if (!activeTrack || Mode !== 'racing') return;
-  const samples = activeTrack.samples;
-  const count = samples.length;
-  const nowSec = performance.now() * 0.001;
-  const wrap = n => (n % count + count) % count;
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-  // Search near the bot's previous position on the racing line. A global nearest-point
-  // search can snap to another section of a hairpin or a nearby crossing.
-  function findLocalTrackIndex(pos, previous) {
-    let best = wrap(previous || 0), bestScore = Infinity;
-    const back = 10, ahead = 115;
-    for (let off = -back; off <= ahead; off++) {
-      const idx = wrap(previous + off);
-      const p = samples[idx].p;
-      const dx = pos.x - p.x, dz = pos.z - p.z;
-      const distanceSq = dx * dx + dz * dz;
-      const progressPenalty = off < -2 ? 7 + Math.abs(off) * 0.7 : 0;
-      const score = distanceSq + progressPenalty;
-      if (score < bestScore) { bestScore = score; best = idx; }
-    }
-    return { idx: best, sample: samples[best], distSq: bestScore };
-  }
-
-  for (let i = 0; i < aiCars.length; i++) {
-    const ai = aiCars[i];
-    const cl = findLocalTrackIndex(ai.pos, ai.trackIndex);
-    ai.trackIndex = cl.idx;
-    const curT = cl.idx / count;
-    if (ai.lastT > 0.85 && curT < 0.15) ai.lap++;
-    ai.lastT = curT;
-    ai.t = curT;
-    ai.totalProgress = (ai.lap - 1) + curT;
-
-    const fwd = new THREE.Vector3(Math.sin(ai.yaw), 0, Math.cos(ai.yaw));
-    const rgt = new THREE.Vector3(fwd.z, 0, -fwd.x);
-    const speedNow = Math.max(0, ai.vel.dot(fwd));
-    const lookAhead = Math.round(clamp(9 + speedNow * 0.48, 10, 27));
-    const targetSample = samples[wrap(cl.idx + lookAhead)];
-    const nearSample = samples[wrap(cl.idx + Math.max(2, Math.round(lookAhead * 0.45)))];
-    const farSample = samples[wrap(cl.idx + Math.min(count - 1, lookAhead + 12))];
-
-    // Read the bend from the track itself, then slow down before entering it.
-    const bendDot = clamp(nearSample.tan.dot(farSample.tan), -1, 1);
-    const bendAngle = Math.acos(bendDot);
-    let targetLane = ai.preferredLane + Math.sin(nowSec * 0.55 + ai.weavePhase) * ai.weave;
-    const currentLateral = ai.pos.clone().sub(cl.sample.p).dot(cl.sample.right);
-    const safeEdge = activeTrack.width * 0.5 - 1.15;
-    targetLane = clamp(targetLane, -safeEdge, safeEdge);
-
-    // Avoid the player and other cars when they are directly ahead.
-    const targetObstacles = [playerCar, ...aiCars.filter(other => other !== ai)];
-    for (const obstacle of targetObstacles) {
-      if (!obstacle || !obstacle.pos) continue;
-      const rel = obstacle.pos.clone().sub(ai.pos);
-      const forwardGap = rel.dot(fwd);
-      const sideGap = rel.dot(rgt);
-      if (forwardGap > 0.5 && forwardGap < 13 && Math.abs(sideGap) < 3.2) {
-        const preferredAvoid = sideGap >= 0 ? -1 : 1;
-        targetLane += preferredAvoid * (3.4 - Math.abs(sideGap)) * (1 - forwardGap / 17);
-      }
-    }
-    targetLane = clamp(targetLane, -safeEdge, safeEdge);
-    const targetPoint = targetSample.p.clone().addScaledVector(targetSample.right, targetLane);
-    const toTarget = targetPoint.sub(ai.pos);
-    const desiredYaw = Math.atan2(toTarget.x, toTarget.z);
-    let diffYaw = desiredYaw - ai.yaw;
-    while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
-    while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
-
-    if (ai.stunTimer > 0) {
-      ai.stunTimer -= dt;
-      ai.yaw += ai.angVel * dt;
-      ai.angVel *= Math.max(0, 1 - 4.0 * dt);
-    } else {
-      const steeringRate = ai.style === 'smooth' ? 7.5 : 6.2;
-      ai.yaw += clamp(diffYaw, -1.15, 1.15) * Math.min(1, steeringRate * dt);
-      ai.angVel *= Math.max(0, 1 - 7.0 * dt);
-    }
-
-    const newFwd = new THREE.Vector3(Math.sin(ai.yaw), 0, Math.cos(ai.yaw));
-    const newRight = new THREE.Vector3(newFwd.z, 0, -newFwd.x);
-    let forwardSpeed = ai.vel.dot(newFwd);
-    let lateralSpeed = ai.vel.dot(newRight);
-    const surface = (activeTrack.grip || 1) * (raceCfg.weather === 'rain' ? 0.75 : 1);
-    const skill = raceCfg.diff === 'hard' ? 1.05 : raceCfg.diff === 'easy' ? 0.78 : 0.92;
-    const spacing = activeTrack.length / count;
-    let limit = ai.targetSpeed;
-    for (let k = 0; k * spacing < 140; k += 3) {
-      const t0 = samples[wrap(cl.idx + k)].tan, t1 = samples[wrap(cl.idx + k + 5)].tan;
-      const bend = Math.acos(clamp(t0.dot(t1), -1, 1));
-      if (bend < 0.02) continue;
-      const corner = ApexPhysics.cornerSpeed(5 * spacing / bend, 1.2 * surface * skill);
-      limit = Math.min(limit, Math.sqrt(corner * corner + 2 * 8 * surface * k * spacing));
-    }
-    const baseAccel = Math.min(9, 280 / Math.max(10, speedNow)) * surface * (ai.style === 'aggressive' ? 1.08 : 1);
-    const desiredSpeed = limit * (ai.stunTimer > 0 ? 0.55 : 1);
-    const speedError = desiredSpeed - Math.max(0, forwardSpeed);
-    forwardSpeed += clamp(speedError, -11 * surface, baseAccel) * dt;
-    forwardSpeed = clamp(forwardSpeed, -3, ai.targetSpeed + 1.5);
-    const grip = ai.style === 'drifter' ? 4.2 : ai.style === 'smooth' ? 7.2 : 5.8;
-    lateralSpeed *= Math.max(0, 1 - grip * dt);
-    ai.vel.copy(newFwd).multiplyScalar(forwardSpeed).addScaledVector(newRight, lateralSpeed);
-    ai.pos.addScaledVector(ai.vel, dt);
-    ai.speed = forwardSpeed;
-
-    // Keep cars on the asphalt, but do not teleport them sideways at the barrier.
-    const trackOffset = ai.pos.clone().sub(cl.sample.p).dot(cl.sample.right);
-    const maxLateral = activeTrack.width * 0.5 - 0.35;
-    if (Math.abs(trackOffset) > maxLateral) {
-      const correction = Math.sign(trackOffset) * (Math.abs(trackOffset) - maxLateral);
-      ai.pos.addScaledVector(cl.sample.right, -correction);
-      ai.vel.multiplyScalar(0.78);
-      ai.yaw += (Math.sign(trackOffset) > 0 ? -1 : 1) * Math.min(0.22, Math.abs(correction) * 0.035);
-    }
-    ai.pos.y += (cl.sample.p.y - ai.pos.y) * Math.min(1, dt * 14);
-    ai.mesh.root.position.copy(ai.pos);
-    ai.mesh.root.rotation.y = ai.yaw;
-    ai.mesh.wheels.forEach(w => w.spinGroup.rotation.x += forwardSpeed * dt * 2.5);
-  }
-
-  // Gentle collision separation prevents AI cars from becoming locked together.
-  for (let i = 0; i < aiCars.length; i++) {
-    for (let j = i + 1; j < aiCars.length; j++) {
-      const a = aiCars[i], b = aiCars[j];
-      const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
-      const minD = 2.9, distSq = dx * dx + dz * dz;
-      if (distSq < minD * minD) {
-        const dist = Math.sqrt(distSq) || 0.001;
-        const nx = dx / dist, nz = dz / dist;
-        const overlap = (minD - dist) * 0.5;
-        a.pos.x += nx * overlap; a.pos.z += nz * overlap;
-        b.pos.x -= nx * overlap; b.pos.z -= nz * overlap;
-        a.vel.multiplyScalar(0.96); b.vel.multiplyScalar(0.96);
-      }
-    }
-  }
+  ApexAI.update(dt, { track: activeTrack, cars: aiCars, player: playerCar, stats: getCarStats(), difficulty: raceCfg.diff, rain: raceCfg.weather === 'rain' });
 }
 function updateCamera(dt) {
   if (Mode === 'menu') {
@@ -2348,7 +2214,7 @@ function fmtTime(sec) {
   return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(ms).padStart(2,'0')}`;
 }
 function getRankings() {
-  const list = [{ name: 'Вы (' + getCarDef(playerCar?.carId || Save.carId).name + ')', prog: playerCar ? playerCar.totalProgress : 0, isPlayer: true }];
+  const list = [{ name: 'Вы (' + getCarDef(playerCar?.carId || Save.carId).name + ')', prog: playerCar ? playerCar.totalProgress - (currentLap === 1 && !checkpointPassed && playerCar.lastT > 0.6 ? 1 : 0) : 0, isPlayer: true }];
   aiCars.forEach(a => list.push({ name: a.name, prog: a.totalProgress, isPlayer: false }));
   list.sort((a,b) => b.prog - a.prog); return list;
 }

@@ -56,7 +56,9 @@
     const top = spec.topMs * (input.boost ? 1.12 : 1);
     let reverse = false;
     if (input.throttle > 0 && vx > -0.5) {
-      const wheelPower = power * 0.88 * gb.rpm * torqueCurve(gb.rpm) / PEAK;
+      // Трогаемся с подгазовкой: на первой передаче сцепление проскальзывает и мотор держит обороты
+      const revs = gb.g === 0 ? Math.max(gb.rpm, 0.55 * input.throttle) : gb.rpm;
+      const wheelPower = power * 0.88 * revs * torqueCurve(revs) / PEAK;
       drive = input.throttle * Math.min(wheelPower / Math.max(Math.abs(vx), 7), m * 14);
       if (vx >= top) drive = 0;
     }
@@ -116,7 +118,7 @@
     state.vx = nvx; state.vy = nvy; state.r = nr;
     state.ax = (state.ax || 0) + (ax - (state.ax || 0)) * Math.min(1, dt * 10);
     state.ay = (state.ay || 0) + (ay - (state.ay || 0)) * Math.min(1, dt * 10);
-    state.rpm = gb.rpm; state.gear = nvx < -0.5 ? 'R' : gb.g + 1;
+    state.rpm = input.throttle > 0 && gb.g === 0 ? Math.max(gb.rpm, 0.55 * input.throttle) : gb.rpm; state.gear = nvx < -0.5 ? 'R' : gb.g + 1;
     state.dyaw = (state.dyaw || 0) + nr * dt;
     return state;
   }
