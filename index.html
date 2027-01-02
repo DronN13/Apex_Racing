@@ -2251,8 +2251,8 @@ function updateAI(dt) {
 }
 function updateCamera(dt) {
   if (Mode === 'menu') {
-    const t = performance.now() * 0.00035;
-    camera.position.set(Math.sin(t) * 8.2, 2.8, Math.cos(t) * 8.2);
+    // Камера остаётся неподвижной: на пьедестале вращается сама выбранная машина.
+    camera.position.set(8.2, 2.8, 8.2);
     camera.lookAt(0, 0.85, 0); return;
   }
   if (Mode === 'garage') {
@@ -2471,6 +2471,8 @@ function animate(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
   lastTime = now;
   if (Mode === 'racing') { ApexControls.ensureTouchUI(); raceTimer += dt; lapTimer += dt; updatePlayerPhysics(dt); updateAI(dt); updateHUD(); if (Multiplayer.room && !Multiplayer.sendTimer) Multiplayer.startSync(); } else ApexControls.ensureTouchUI();
+  // В главном меню вращается именно выбранный автомобиль на центральном пьедестале.
+  if (Mode === 'menu' && playerCar?.mesh?.root) playerCar.mesh.root.rotation.y += dt * 0.55;
   updateCamera(dt);
   if(playerCar?.nameTag)playerCar.nameTag.visible=Mode==='racing'&&!!(Multiplayer.room||window.ApexTestMode?.active);
   for(const remote of Multiplayer.remoteCars.values())if(remote.nameTag)remote.nameTag.visible=Mode==='racing';
