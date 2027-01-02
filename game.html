@@ -3518,7 +3518,7 @@ const ApexLiveOperations=(()=>{
   if(stopped||versionBusy)return;versionBusy=true;
   try{
    const v=await fetch(basePath()+'version.json?ts='+Date.now(),{cache:'no-store'});
-   if(v.ok){const data=await v.json();if(buildVersion===null)buildVersion=data.version;else if(data.version&&data.version!==buildVersion){buildVersion=data.version;if(window.parent!==window&&window.parent.ApexShell&&typeof window.parent.ApexShell.restart==='function'){window.parent.ApexShell.restart(data.version);}else{location.reload();}return;}}
+   if(v.ok){const data=await v.json();if(buildVersion===null)buildVersion=data.version;else if(data.version&&data.version!==buildVersion){buildVersion=data.version;if(window.parent!==window&&window.parent.ApexShell&&typeof window.parent.ApexShell.restart==='function'){try{window.parent.ApexShell.prepare();}catch(_){}try{if(window.ApexTestMode?.active)window.ApexTestMode.stop();}catch(_){}try{if(typeof persistSave==='function')persistSave();}catch(_){}try{if(Multiplayer.room)await Multiplayer.leaveRoom();}catch(_){}try{ApexPresence.stop();ApexCoinSync.stop();ApexInventorySync.stop();}catch(_){}window.parent.ApexShell.restart(data.version);}else{location.reload();}return;}}
   }catch(_){}
   finally{versionBusy=false;}
  }
