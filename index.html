@@ -1728,15 +1728,15 @@ function createRacerNameTag(name, color='#fbbf24') {
 function setRacerNameTagPosition(tag, pos) {
   if(tag&&pos)tag.position.set(pos.x,pos.y+3.15,pos.z);
 }
-function createPlayerEntity() {
+function createPlayerEntity(carId = Save.carId) {
   if (playerCar && playerCar.mesh) scene.remove(playerCar.mesh.root);
   if (playerCar && playerCar.nameTag) { scene.remove(playerCar.nameTag); playerCar.nameTag.material.map?.dispose(); playerCar.nameTag.material.dispose(); }
-  const carDef = getCarDef();
+  const carDef = getCarDef(carId);
   const mesh = buildCarMesh(carDef, { ...Save, numberDecalOwned: !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('race_number_decal')), paidLiveryOwned: !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('livery_' + Save.decal)) });
   scene.add(mesh.root);
   const username=window.ApexSessionData?.username||Auth.account?.username||'Вы';
   const nameTag=createRacerNameTag(username,'#fbbf24');scene.add(nameTag);
-  playerCar = { mesh, nameTag, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), speed: 0, steer: 0, wheelSpin: 0, pitch: 0, roll: 0, airRollRate:0, airPitchRate:0, wasAirborne:false, boost: 1.0, jumpVelocity:0, jumpCooldown:0, gear: 1, rpm: 0.15, lap: 1, totalProgress: 0, lastT: 0 };
+  playerCar = { carId: carDef.id, mesh, nameTag, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), speed: 0, steer: 0, wheelSpin: 0, pitch: 0, roll: 0, airRollRate:0, airPitchRate:0, wasAirborne:false, boost: 1.0, jumpVelocity:0, jumpCooldown:0, gear: 1, rpm: 0.15, lap: 1, totalProgress: 0, lastT: 0 };
   setRacerNameTagPosition(nameTag,playerCar.pos);
 }
 function createAIEntities() {
@@ -2285,7 +2285,7 @@ function fmtTime(sec) {
   return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(ms).padStart(2,'0')}`;
 }
 function getRankings() {
-  const list = [{ name: 'Вы (' + getCarDef().name + ')', prog: playerCar ? playerCar.totalProgress : 0, isPlayer: true }];
+  const list = [{ name: 'Вы (' + getCarDef(playerCar?.carId || Save.carId).name + ')', prog: playerCar ? playerCar.totalProgress : 0, isPlayer: true }];
   aiCars.forEach(a => list.push({ name: a.name, prog: a.totalProgress, isPlayer: false }));
   list.sort((a,b) => b.prog - a.prog); return list;
 }
@@ -2430,7 +2430,9 @@ const Game = {
     UI.hideAll();
     garageGroup.visible = false; worldGroup.visible = true;
     buildTrack(getTrackDef(Save.trackId));
-    createPlayerEntity(); if(raceCfg.practice){aiCars.forEach(a=>scene.remove(a.mesh.root));aiCars=[];}else createAIEntities();
+    // Зафиксировать выбранную машину для этого заезда и создать именно её модель.
+    const raceCarId = Save.carId;
+    createPlayerEntity(raceCarId); if(raceCfg.practice){aiCars.forEach(a=>scene.remove(a.mesh.root));aiCars=[];}else createAIEntities();
     const def = activeTrack.def, spawnU = def.spawnT === undefined ? 0 : (def.spawnT - (def.startT || 0) + 1) % 1;
     const spawnIdx = Math.round(spawnU * (activeTrack.samples.length - 1));
     const s0 = activeTrack.samples[spawnIdx];
@@ -3066,7 +3068,7 @@ const Multiplayer={
  startSync(){
   if(this.sendTimer)clearInterval(this.sendTimer);
   this.sendTimer=setInterval(()=>{if(!this.channel||!this.room||Mode!=='racing'||!playerCar)return;
-   this.channel.send({type:'broadcast',event:'car-state',payload:{userId:Auth.account.id,username:Auth.account.username,x:playerCar.pos.x,y:playerCar.pos.y,z:playerCar.pos.z,yaw:playerCar.yaw,color:Save.bodyColor||'#ef4444',carId:Save.carId,rimColor:Save.rimColor||'#e2e8f0',tint:Save.tint||'dark',customParts:(Save.customParts||[]).slice(0,12),decals:(Save.decals||[]).slice(0,20)}});
+   this.channel.send({type:'broadcast',event:'car-state',payload:{userId:Auth.account.id,username:Auth.account.username,x:playerCar.pos.x,y:playerCar.pos.y,z:playerCar.pos.z,yaw:playerCar.yaw,color:Save.bodyColor||'#ef4444',carId:playerCar.carId||Save.carId,rimColor:Save.rimColor||'#e2e8f0',tint:Save.tint||'dark',customParts:(Save.customParts||[]).slice(0,12),decals:(Save.decals||[]).slice(0,20)}});
   },100);
  }
 };
