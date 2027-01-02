@@ -1708,7 +1708,7 @@ function buildTrack(trackDef, target = worldGroup) {
     tubeSpecs.forEach((spec,index)=>{
       const group=new THREE.Group();group.position.set(spec.x,-.48,spec.z);group.rotation.y=spec.yaw;group.userData.practiceStructure=true;
       const segments=48, verts=[], indices=[];
-      // Upper 220-degree shell: opaque, with a broad open bottom for the car and road.
+      // Upper half-shell: opaque, with the lower half open for the road and car.
       const start=0, span=Math.PI;
       for(let j=0;j<=segments;j++){
         const a=start+span*j/segments;
@@ -1721,12 +1721,12 @@ function buildTrack(trackDef, target = worldGroup) {
       shell.castShadow=true;shell.receiveShadow=true;group.add(shell);
       const rimMat=new THREE.MeshStandardMaterial({color:spec.accent,metalness:.2,roughness:.5});
       for(const end of [-1,1]){
-        const rim=new THREE.Mesh(new THREE.TorusGeometry(spec.radius,.22,10,48,Math.PI*.84),rimMat);
+        const rim=new THREE.Mesh(new THREE.TorusGeometry(spec.radius,.22,10,48,Math.PI),rimMat);
         rim.position.z=end*spec.length/2;group.add(rim);
       }
       // Reinforcement hoops make each tunnel visibly different and opaque.
       for(let z=-spec.length/2+5;z<spec.length/2;z+=10){
-        const hoop=new THREE.Mesh(new THREE.TorusGeometry(spec.radius-.08,.13,8,40,Math.PI*.84),rimMat);
+        const hoop=new THREE.Mesh(new THREE.TorusGeometry(spec.radius-.08,.13,8,40,Math.PI),rimMat);
         hoop.position.z=z;group.add(hoop);
       }
       target.add(group);
