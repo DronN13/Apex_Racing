@@ -172,12 +172,12 @@ window.ApexModels = (() => {
     }
 
     // Свет, зеркала, пороги, арки
-    // Общая задняя панель-фасция: расположена снаружи торца кузова,
-    // поэтому опора под задними фонарями видна на всех типах автомобилей.
-    const rearLampY = Sf(-h) - .14;
-    const rearPanelWidth = Wf(-h) * 1.92;
-    box(g, paint, rearPanelWidth, .30, .12, 0, rearLampY-.12, -h-.045);
-    box(g, trim, rearPanelWidth*1.02, .09, .15, 0, rearLampY-.315, -h-.035);
+    // Накладка заднего бампера стоит на его задней вертикальной грани,
+    // а не под кузовом и не за задними фонарями.
+    const rearBumperFaceY = base + .13;
+    const rearBumperFaceZ = -h - .058;
+    box(g, paint, hw*1.42, .105, .018, 0, rearBumperFaceY, rearBumperFaceZ);
+    box(g, trim, hw*1.46, .035, .022, 0, rearBumperFaceY-.072, rearBumperFaceZ-.002);
     const ny = nose*.80 + (tall?-.02:-.01), tailY = Sf(-h)-.14;
     for (const s of [-1,1]) {
       const lx = s*hw*st.nw*.66;
