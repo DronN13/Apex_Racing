@@ -172,12 +172,6 @@ window.ApexModels = (() => {
     }
 
     // Свет, зеркала, пороги, арки
-    // Накладка заднего бампера стоит на его задней вертикальной грани,
-    // а не под кузовом и не за задними фонарями.
-    const rearBumperFaceY = base + .13;
-    const rearBumperFaceZ = -h - .058;
-    box(g, paint, hw*1.42, .105, .018, 0, rearBumperFaceY, rearBumperFaceZ);
-    box(g, trim, hw*1.46, .035, .022, 0, rearBumperFaceY-.072, rearBumperFaceZ-.002);
     const ny = nose*.80 + (tall?-.02:-.01), tailY = Sf(-h)-.14;
     for (const s of [-1,1]) {
       const lx = s*hw*st.nw*.66;
