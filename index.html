@@ -71,7 +71,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
 <script src="car-models.js?v=20270102.1"></script>
 <script src="scenery.js?v=20270102.1"></script>
-<script src="physics.js?v=20270102.1"></script>
+<script src="physics.js?v=20270102.2"></script>
 <style>
   :root {
     --accent: #ef4444;
@@ -1790,6 +1790,7 @@ function resetPlayerToTrack() {
   playerCar.pos.copy(cl.sample.p); playerCar.pos.y += 0.1;
   playerCar.yaw = Math.atan2(cl.sample.tan.x, cl.sample.tan.z);
   playerCar.vel.set(0,0,0); playerCar.speed = 0;
+  playerCar.pitch = 0; playerCar.roll = 0; playerCar.jumpVelocity = 0; playerCar.airRollRate = 0; playerCar.airPitchRate = 0; playerCar.wasAirborne = false;
   toast('Автомобиль возвращён на трассу');
 }
 const ApexControls = (() => {
@@ -1927,7 +1928,7 @@ function updatePlayerPhysics(dt) {
   // Separate trampoline trigger; no hidden launch trigger exists under the ramps.
   if(activeTrack.jumpPads?.length&&playerCar.jumpCooldown<=0&&Math.abs(fwdSpeed)>4){
     const pad=activeTrack.jumpPads.find(p=>{const dx=playerCar.pos.x-p.x,dz=playerCar.pos.z-p.z;return dx*dx+dz*dz<p.r*p.r;});
-    if(pad){const lateralLaunch=playerCar.vel.dot(cl.sample.right);playerCar.jumpVelocity=Math.max(8,Math.abs(fwdSpeed)*pad.power*.72);playerCar.airRollRate=THREE.MathUtils.clamp(playerCar.steer*1.1+lateralLaunch*.06,-2.5,2.5);playerCar.airPitchRate=.28;playerCar.wasAirborne=true;playerCar.jumpCooldown=1.1;}
+    if(pad){const lateralLaunch=playerCar.vel.dot(cl.sample.right);playerCar.jumpVelocity=Math.max(8,Math.abs(fwdSpeed)*pad.power*.72);playerCar.airRollRate=THREE.MathUtils.clamp(playerCar.steer*0.7+lateralLaunch*.04,-1.2,1.2);playerCar.airPitchRate=.28;playerCar.wasAirborne=true;playerCar.jumpCooldown=1.1;}
   }
   const airborne=playerCar.jumpVelocity!==0||playerCar.pos.y>groundY+.12;
   playerCar.airborne=airborne;
@@ -1941,17 +1942,17 @@ function updatePlayerPhysics(dt) {
     if(playerCar.pos.y<=groundY){
       playerCar.pos.y=groundY;playerCar.jumpImpact=playerCar.jumpVelocity;playerCar.jumpVelocity=0;
       const hardLanding=Math.abs(playerCar.roll)+Math.abs(latSpeed)*.08+Math.max(0,-playerCar.jumpImpact-6)*.15;
-      if(hardLanding>.85){playerCar.roll=THREE.MathUtils.clamp(playerCar.roll,-2.15,2.15);playerCar.vel.multiplyScalar(.78);Sound.crash(Math.min(1,hardLanding/2.8));}
-      else {playerCar.roll*=.72;playerCar.pitch*=.65;}
+      if(hardLanding>.85){playerCar.vel.multiplyScalar(.78);Sound.crash(Math.min(1,hardLanding/2.8));}
       playerCar.airRollRate=0;playerCar.airPitchRate=0;playerCar.wasAirborne=false;
     }
   }else{
     playerCar.pos.y+=(groundY-playerCar.pos.y)*Math.min(1,dt*16);
-    if(!playerCar.wasAirborne){
-      const recovery=Math.min(1,dt*(Math.abs(playerCar.roll)>1.15?0.22:1.8));
-      playerCar.roll+=(0-playerCar.roll)*recovery;
-      playerCar.pitch+=(0-playerCar.pitch)*Math.min(1,dt*1.6);
-    }
+    const slopePitch = playerCar.onRamp ? -Math.atan(slope) : 0;
+    // Back onto the wheels by the shortest way round.
+    playerCar.roll=Math.atan2(Math.sin(playerCar.roll),Math.cos(playerCar.roll));
+    playerCar.roll+=(0-playerCar.roll)*Math.min(1,dt*(Math.abs(playerCar.roll)>1.15?1.8:6));
+    playerCar.pitch=Math.atan2(Math.sin(playerCar.pitch),Math.cos(playerCar.pitch));
+    playerCar.pitch+=(slopePitch-playerCar.pitch)*Math.min(1,dt*8);
   }
   for (const col of activeTrack.colliders) {
     const dx = playerCar.pos.x - col.x, dz = playerCar.pos.z - col.z;
@@ -2000,15 +2001,21 @@ function updatePlayerPhysics(dt) {
     }
   }
   const susp = Save.suspStiff || 1.0;
-  if (!playerCar.airborne) {
-    playerCar.pitch += (THREE.MathUtils.clamp(-(phys.ax || 0) * 0.0045, -0.05, 0.06) / susp - playerCar.pitch) * Math.min(1, dt * 8);
-    playerCar.roll  += (THREE.MathUtils.clamp((phys.ay || 0) * 0.006, -0.08, 0.08) / susp - playerCar.roll) * Math.min(1, dt * 8);
-  }
+  const leanPitch = playerCar.airborne ? 0 : THREE.MathUtils.clamp(-(phys.ax || 0) * 0.003, -0.03, 0.04) / susp;
+  const leanRoll  = playerCar.airborne ? 0 : THREE.MathUtils.clamp((phys.ay || 0) * 0.004, -0.05, 0.05) / susp;
+  playerCar.leanPitch = (playerCar.leanPitch || 0) + (leanPitch - (playerCar.leanPitch || 0)) * Math.min(1, dt * 8);
+  playerCar.leanRoll  = (playerCar.leanRoll  || 0) + (leanRoll  - (playerCar.leanRoll  || 0)) * Math.min(1, dt * 8);
   playerCar.wheelSpin += fwdSpeed * dt * 2.6;
   const m = playerCar.mesh;
-  m.root.position.copy(playerCar.pos); m.root.rotation.y = playerCar.yaw;
+  // Flips and slopes turn the whole car around its centre of mass, so the wheels stay on the body.
+  m.root.rotation.order = 'YXZ';
+  m.root.rotation.set(playerCar.pitch, playerCar.yaw, playerCar.roll);
+  const com = new THREE.Vector3(0, 0.65, 0);
+  const tipped = Math.abs(Math.sin(playerCar.roll)) * 0.45 + (Math.cos(playerCar.roll) < 0 ? 0.3 : 0);
+  m.root.position.copy(playerCar.pos).add(com).sub(com.clone().applyEuler(m.root.rotation));
+  if (!playerCar.airborne) m.root.position.y += tipped;
   setRacerNameTagPosition(playerCar.nameTag,playerCar.pos);
-  m.bodyGroup.rotation.x = playerCar.pitch; m.bodyGroup.rotation.z = playerCar.roll;
+  m.bodyGroup.rotation.x = playerCar.leanPitch; m.bodyGroup.rotation.z = playerCar.leanRoll;
   m.brakeMat.emissiveIntensity = (brake || handbrake) ? 3.0 : 0.8;
   const flameTime = performance.now() * 0.018;
   (m.exhaustFlames || []).forEach((f, i) => {
@@ -2085,7 +2092,7 @@ function updatePlayerPhysics(dt) {
       }
       const finalLap = currentLap >= raceCfg.laps;
       if (window.ApexTestMode?.active || activeTrack.def.local) {
-        if (finalLap) finishRace({ accepted: false, error: activeTrack.def.local ? 'На новых и своих трассах время не проверяется сервером и награды не начисляются.' : 'В локальном тестовом режиме результаты и награды не сохраняются.' });
+        if (finalLap) finishRace({ accepted: false, unranked: true, error: activeTrack.def.local ? 'Монеты начисляются только на шести основных трассах.' : 'В локальном тестовом режиме результаты и награды не сохраняются.' });
         else { currentLap++; lapTimer = 0; toast(`КРУГ ${currentLap} / ${raceCfg.laps}`); }
       } else {
         ApexRace.completeLap().then(serverResult => {
@@ -2370,19 +2377,19 @@ function finishRace(serverResult = null) {
   }
   const rewardText = verified
     ? (reward > 0 ? `Награда: <b style="color:#facc15">+${reward.toLocaleString('ru-RU')} монет</b>` : 'Награда: 0 монет')
-    : 'Результат не подтверждён сервером — монеты не начислены.';
+    : serverResult?.unranked ? 'Заезд без наград.' : 'Результат не подтверждён сервером — монеты не начислены.';
   UI.showOverlay('finish-modal');
   document.getElementById('f-title').textContent = verified
     ? (serverResult.rank ? `${serverResult.rank} МЕСТО` : 'ЗАЕЗД ЗАВЕРШЁН')
-    : 'РЕЗУЛЬТАТ НЕ ПОДТВЕРЖДЁН';
+    : serverResult?.unranked ? 'ЗАЕЗД ЗАВЕРШЁН' : 'РЕЗУЛЬТАТ НЕ ПОДТВЕРЖДЁН';
   const positionText = verified && serverResult.rank
     ? `Место по времени сервера: <b style="color:#fff">${serverResult.rank}</b><br>`
     : `Локальная позиция (не влияет на награду): <b style="color:#fff">${localPos}</b><br>`;
   const errorText = !verified && serverResult?.error
-    ? `<br><span style="color:#fca5a5">${String(serverResult.error).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}</span>`
+    ? `<br><span style="color:${serverResult.unranked ? '#94a3b8' : '#fca5a5'}">${String(serverResult.error).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}</span>`
     : '';
   const totalTime = verified && Number.isFinite(Number(serverResult.elapsed_ms)) ? fmtTime(Number(serverResult.elapsed_ms) / 1000) : fmtTime(raceTimer);
-  const totalTimeLabel = verified ? 'Общее время сервера' : 'Время клиента (не подтверждено)';
+  const totalTimeLabel = verified ? 'Общее время сервера' : serverResult?.unranked ? 'Общее время' : 'Время клиента (не подтверждено)';
   document.getElementById('f-stats').innerHTML = `Трасса: <b style="color:#fff">${activeTrack.def.name}</b><br>${totalTimeLabel}: <b style="color:#fff">${totalTime}</b><br>Лучший круг (клиент): <b style="color:#22c55e">${fmtTime(bestLap)}</b><br>${positionText}${rewardText}${errorText}`;
 }
 

@@ -186,7 +186,8 @@ window.ApexModels = (() => {
       add(g,new THREE.SphereGeometry(1,16,12),paint, s*hw*1.07,hood+.16,mz).scale.set(.12,.062,.11);
       box(g,trim,.07,.11,WB-2*AR-.04, s*hw*.94, base+.02, 0);
       for (const a of [-WB/2,WB/2]) {
-        bar(g,trim,V(s*hw*.30,wy,a),V(s*hw*.62,wy,a),AR-.05,24);
+        bar(g,trim,V(s*hw*.56,wy,a),V(s*hw*.58,wy,a),AR-.05,24);
+        if (s>0) bar(g,trim,V(-hw*.92,wy,a),V(hw*.92,wy,a),.045,8);   // ось
         if (tall) {
           const pts = range(0,P,14).map(k => V(s*hw*1.01, wy+AR*Math.sin(k), a+AR*Math.cos(k)));
           if (!has('squarearch')) for (let i=1;i<pts.length;i++) bar(g,trim,pts[i-1],pts[i],.05);
@@ -197,6 +198,7 @@ window.ApexModels = (() => {
       if (has('flaps')) box(g,trim,.24,.28,.04, s*hw*.9, base-.02, -WB/2-AR+.01);
       if (has('rails')) { const pts = range(cz[2],cz[3],8).map(z => V(...cp(z,P*(.5-s*.2),.035))); for (let i=1;i<pts.length;i++) bar(g,chrome,pts[i-1],pts[i],.028); }
     }
+    box(g,trim,hw*1.1,.05,2*h-.16, 0,base+.07,0);   // днище
     const gy = tall ? nose*.62 + .02 : base+.14;
     box(g,trim,hw*st.nw*(tall?1.2:1.1), tall?.30:.16, .05, 0, gy, h+.004);
     if (st.cab==='box'||st.cab==='suv') for (const k of range(-.42,.42,7)) box(g,chrome,.03,.26,.02, k*hw, gy, h+.035);
