@@ -2627,7 +2627,7 @@ const ApexShop = {
         if(!previewModel)return;
         scene.remove(previewModel.root);
         previewModel.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});
-        previewModel=null;
+        previewModel=null;window.__apexCarsShowroomPreviewRoot=null;
       };
       const drawList=()=>{
         list.innerHTML=CARS.map(c=>{
@@ -2648,6 +2648,7 @@ const ApexShop = {
         selectBtn.textContent=ownedCar?(Save.carId===selected.id?'ВЫБРАНО':'ВЫБРАТЬ'):!shopItem?'НЕДОСТУПНО':Number(shopItem[3])===0?'ПОЛУЧИТЬ':'КУПИТЬ';
         disposePreview();
         previewModel=buildCarMesh(selected,{...DEFAULT_SAVE,bodyColor:selected.defaultColor||'#ef4444',rimColor:'#dbeafe',tint:'light',decals:[]});
+        window.__apexCarsShowroomPreviewRoot=previewModel.root;
         previewModel.root.position.set(0,.05,0);previewModel.root.rotation.set(0,0,0);scene.add(previewModel.root);
       };
       const pedestalCanvas=canvas;
@@ -2686,6 +2687,8 @@ const ApexShop = {
       if(window.__apexCarsShowroomFrame)cancelAnimationFrame(window.__apexCarsShowroomFrame);
       const handlers=window.__apexCarsShowroomPedestalHandlers;
       if(handlers){handlers.pedestalCanvas.removeEventListener('pointerdown',handlers.beginRotate);handlers.pedestalCanvas.removeEventListener('pointermove',handlers.moveRotate);handlers.pedestalCanvas.removeEventListener('pointerup',handlers.stopRotate);handlers.pedestalCanvas.removeEventListener('pointercancel',handlers.stopRotate);window.__apexCarsShowroomPedestalHandlers=null;}
+      const previewRoot=window.__apexCarsShowroomPreviewRoot;
+      if(previewRoot){scene.remove(previewRoot);previewRoot.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});window.__apexCarsShowroomPreviewRoot=null;}
       document.getElementById('apex-cars-showroom-info')?.remove();
       root.classList.remove('apex-shop-showroom');root.style.background='rgba(0,0,0,.76)';
       document.getElementById('main-menu')?.classList.remove('showroom-mode');
