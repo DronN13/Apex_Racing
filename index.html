@@ -2601,6 +2601,7 @@ const ApexShop = {
     const root=document.createElement('div');root.id='apex-shop-modal';root.className='overlay active';root.style.cssText='z-index:150;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.76);';
     root.innerHTML='<div class="glass" style="width:min(1080px,96vw);max-height:90vh;overflow:auto;padding:clamp(14px,2.5vw,24px);margin:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2 class="font-racing" style="margin:0">МАГАЗИН</h2><p style="color:#aab6c8;margin:7px 0 0">Выбирай товары, смотри предпросмотр и забирай или покупай улучшения.</p></div><button class="btn" id="apex-shop-close">✕</button></div><div id="apex-shop-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><button class="btn btn-active" data-shop-tab="packs">НАБОРЫ</button><button class="btn" data-shop-tab="parts">ДЕТАЛИ</button><button class="btn" data-shop-tab="style">ВНЕШНИЙ ВИД</button><button class="btn" data-shop-tab="emotions">ЭМОЦИИ</button><button class="btn" data-shop-tab="cars">🚗 АВТОМОБИЛИ</button></div><div id="apex-shop-preview" class="glass" style="padding:14px;margin-bottom:14px;display:none"></div><div id="apex-shop-items" class="grid-3"></div></div>';
     document.body.append(root);
+    window.ApexI18n?.translateTree(root);
     root.querySelector('#apex-shop-close').onclick=()=>{if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }}root.remove();};
     const owned=new Set(window.ApexSessionData?.inventory||[]),grid=root.querySelector('#apex-shop-items'),preview=root.querySelector('#apex-shop-preview');
     const tabButtons=[...root.querySelectorAll('[data-shop-tab]')];
@@ -2641,6 +2642,7 @@ const ApexShop = {
       const emotionSamples={emoji_neon:'⚡ 🔥 💜 ✨ 🚀 🏁',emoji_drift:'🏎️ 💨 🛞 🏁 😎 🔥',emoji_luxe:'🌙 💎 🖤 🥂 ✨ 👑',emoji_cute:'🐼 🐸 🐱 💖 🌈 ⭐',emoji_meme:'🤡 💀 🗿 🫠 😂 🧨',emoji_champ:'🏆 🥇 👑 🔥 ⭐ 🚀'};
       const visual=cat==='Автомобили'?'<div id="apex-shop-car-preview" style="height:220px;min-width:0;border-radius:12px;overflow:hidden;background:#090f1b"><canvas id="apex-shop-car-canvas" style="width:100%;height:100%;display:block"></canvas></div>':cat==='Наклейки'?stickerArt(id,name):cat==='Эмоции'?'<div style="min-height:96px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:linear-gradient(135deg,#111827,#263449);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:12px;font-size:27px">'+(emotionSamples[id]||'🏁 ⭐ 🔥')+'</div>':cat==='Стёкла'?'<div style="height:96px;border-radius:12px;background:linear-gradient(90deg,rgba(150,210,255,.10),rgba(40,70,110,.65));border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-weight:900;letter-spacing:2px">ПРЕДПРОСМОТР СТЁКОЛ</div>':'<div style="height:96px;border-radius:12px;background:radial-gradient(ellipse at center,rgba(249,115,22,.22),rgba(15,23,42,.8));border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-family:Orbitron,sans-serif;font-weight:900;letter-spacing:2px;text-align:center"> '+name+' </div>';
       preview.innerHTML='<div style="display:grid;grid-template-columns:minmax(130px,220px) minmax(0,1fr);gap:14px;align-items:center">'+visual+'<div><small style="color:#f97316">'+cat+'</small><h3 style="margin:6px 0">'+name+'</h3><div style="color:#cbd5e1;margin-bottom:10px">'+(price===0?'Бесплатно':price.toLocaleString('ru-RU')+' монет')+'</div><div style="font-size:12px;color:#aab6c8;margin-bottom:12px">'+(has?'Этот товар уже есть в твоём инвентаре.':cat==='Наклейки'?'После получения наклейку можно будет выбрать в настройке внешнего вида машины.':'Подтверди получение или покупку товара.')+'</div><button id="apex-shop-preview-buy" class="btn '+(has?'':'btn-primary')+'" style="width:100%" '+(has?'disabled':'')+'>'+(has?'УЖЕ ПОЛУЧЕНО':(Number(price)===0?'ПОЛУЧИТЬ':'КУПИТЬ'))+'</button></div></div>';
+      window.ApexI18n?.translateTree(preview);
       const previewBuy=preview.querySelector('#apex-shop-preview-buy');
       if(previewBuy&&!has)previewBuy.onclick=()=>purchaseItem(id);
       if(cat==='Автомобили'){
@@ -2662,6 +2664,7 @@ const ApexShop = {
           return '<article class="glass" style="padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0"><b>'+name+'</b><div style="font-size:12px;color:#cbd5e1">'+(price===0?'Бесплатно':price.toLocaleString('ru-RU')+' монет')+'</div><button class="btn" style="width:100%;margin-top:auto" data-preview="'+id+'">ПРЕДПРОСМОТР</button><button class="btn '+(has?'':'btn-primary')+'" style="width:100%" data-buy="'+id+'" '+(has?'disabled':'')+'>'+label+'</button></article>';
         }).join('');
       }).join('')||'<p>В этой вкладке пока нет товаров.</p>';
+      window.ApexI18n?.translateTree(grid);
       grid.querySelectorAll('[data-preview]').forEach(b=>b.onclick=()=>{const item=visible.find(x=>x[1]===b.dataset.preview);if(item)showPreview(item);});
       grid.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>purchaseItem(b.dataset.buy));
     };
@@ -2699,6 +2702,7 @@ const ApexShop = {
           const status=ownedCar?(Save.carId===c.id?'ВЫБРАНО':'ДОСТУПНО'):!item?'НЕДОСТУПНО':Number(item[3])===0?'ПОЛУЧИТЬ':Number(item[3]).toLocaleString('ru-RU')+' 🪙';
           return '<button class="btn apex-car-choice '+(c.id===selected.id?'btn-active':'')+'" data-car-choice="'+c.id+'"><span>🚘 '+c.name+'</span><small style="color:'+(ownedCar?'#4ade80':'#facc15')+'">'+status+'</small></button>';
         }).join('');
+        window.ApexI18n?.translateTree(list);
         list.querySelectorAll('[data-car-choice]').forEach(b=>b.onclick=()=>{
           selected=CARS.find(c=>c.id===b.dataset.carChoice)||selected;
           drawList();drawInfo();
@@ -2707,6 +2711,7 @@ const ApexShop = {
       const drawInfo=()=>{
         nameEl.textContent=selected.name;descEl.textContent=selected.desc||'Предпросмотр автомобиля';
         specEl.textContent=(selected.defaultEngine||'—')+' · '+(selected.defaultDrive||'—')+' · '+(selected.baseMass||'—')+' кг · '+(selected.bodyStyle||'автомобиль');
+        window.ApexI18n?.translateTree(info);
         const shopItem=getCarShopItem(selected.id),ownedCar=ownsCar(selected.id);
         selectBtn.disabled=false;
         selectBtn.textContent=ownedCar?(Save.carId===selected.id?'ВЫБРАНО':'ВЫБРАТЬ'):!shopItem?'НЕДОСТУПНО':Number(shopItem[3])===0?'ПОЛУЧИТЬ':'КУПИТЬ';
@@ -2778,6 +2783,7 @@ const ApexShop = {
       renderTab(tab);
     });
     renderTab('packs');
+    window.ApexI18n?.translateTree(root);
   }
 };
 window.ApexShop=ApexShop;
@@ -3688,6 +3694,6 @@ animate(lastTime);
 <script src="./track-editor.js?v=20270102.1"></script>
 <script src="./apex-features.js?v=20270102.21"></script>
 <script src="./tester-mode.js?v=20270102.26"></script>
-<script src="./localization.js?v=20270102.29"></script>
+<script src="./localization.js?v=20270102.30"></script>
 </body>
 </html>
