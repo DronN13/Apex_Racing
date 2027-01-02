@@ -172,6 +172,10 @@ window.ApexModels = (() => {
     }
 
     // Свет, зеркала, пороги, арки
+    // Задняя панель кузова: формирует опору под задними фонарями и закрывает пустоту.
+    const rearPanelY = Sf(-h) - .13;
+    box(g, paint, hw*1.72, .22, .13, 0, rearPanelY, -h+.015);
+    box(g, trim, hw*1.78, .075, .16, 0, rearPanelY-.135, -h+.015);
     const ny = nose*.80 + (tall?-.02:-.01), tailY = Sf(-h)-.14;
     for (const s of [-1,1]) {
       const lx = s*hw*st.nw*.66;
