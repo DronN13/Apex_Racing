@@ -3366,7 +3366,7 @@ const ApexPresence = (() => {
   return {start,stop,ping};
 })();
 const Auth={
- mode:'register',account:null,
+ mode:'register',account:null,_restorePromise:null,_restoreRetryTimer:null,
  show(){document.getElementById('account-screen').classList.remove('hidden');document.getElementById('account-password').value='';this.render();},
  render(){const login=this.mode==='login';document.getElementById('account-car-number-wrap').style.display=login?'none':'';document.getElementById('account-title').textContent=login?'С ВОЗВРАЩЕНИЕМ':'СОЗДАТЬ АККАУНТ';document.getElementById('account-subtitle').textContent=login?'Войди в свой аккаунт Apex Racing.':'Создай аккаунт Apex Racing. Он будет доступен на других устройствах.';document.getElementById('account-submit').textContent=login?'ВОЙТИ В ИГРУ':'ЗАРЕГИСТРИРОВАТЬСЯ';document.getElementById('account-switch').textContent=login?'Нет аккаунта? Зарегистрироваться':'Уже есть аккаунт? Войти';document.getElementById('account-password').autocomplete=login?'current-password':'new-password';document.getElementById('account-error').textContent='';},
  toggleMode(){this.mode=this.mode==='login'?'register':'login';this.render();},
@@ -3390,23 +3390,35 @@ const Auth={
   finally{button.disabled=false;button.textContent=this.mode==='login'?'ВОЙТИ В ИГРУ':'ЗАРЕГИСТРИРОВАТЬСЯ';}
  },
  async restore(){
-  try{
-   const {data,error:sessionError}=await apexSupabase.auth.getSession();
-   if(sessionError)throw sessionError;
-   if(!data.session){this.account=null;this.show();return;}
-   const {data:profile,error}=await apexSupabase.from('profiles').select('id,username,role,account_status,coins,car_number').eq('id',data.session.user.id).single();
-   if(error)throw error;
-   if(!profile){await apexSupabase.auth.signOut({scope:'local'});this.account=null;this.show();document.getElementById('account-error').textContent='Профиль аккаунта не найден. Войди снова.';return;}
-   if(profile.account_status!=='active'){await apexSupabase.auth.signOut({scope:'local'});this.account=null;this.show();document.getElementById('account-error').textContent='Этот аккаунт отключён.';return;}
-   this.account={id:profile.id,username:profile.username,role:profile.role,coins:profile.coins,car_number:profile.car_number};
-   Save.raceNumber=String(profile.car_number??'0');persistSave();
-   window.ApexSessionData={verified:true,role:profile.role,username:profile.username,userId:profile.id,coins:profile.coins,inventory:[]};this.enterGame();await ApexShop.refreshInventory();
-  }catch(e){
-   console.error('Apex auth restore failed:',e);
-   this.account=null;this.show();
-   document.getElementById('account-error').textContent='Не удалось восстановить вход. Сессия сохранена — проверь соединение и попробуй ещё раз.';
-  }
- },
+   if(this._restorePromise)return this._restorePromise;
+   this._restorePromise=(async()=>{
+    let lastError=null;
+    for(let attempt=0;attempt<4;attempt++){
+     try{
+      const {data,error:sessionError}=await apexSupabase.auth.getSession();
+      if(sessionError)throw sessionError;
+      if(!data.session){this.account=null;this.show();return;}
+      const {data:profile,error}=await apexSupabase.from('profiles').select('id,username,role,account_status,coins,car_number').eq('id',data.session.user.id).single();
+      if(error)throw error;
+      if(!profile){await apexSupabase.auth.signOut({scope:'local'});this.account=null;this.show();document.getElementById('account-error').textContent='Профиль аккаунта не найден. Войди снова.';return;}
+      if(profile.account_status!=='active'){await apexSupabase.auth.signOut({scope:'local'});this.account=null;this.show();document.getElementById('account-error').textContent='Этот аккаунт отключён.';return;}
+      clearTimeout(this._restoreRetryTimer);this._restoreRetryTimer=null;
+      this.account={id:profile.id,username:profile.username,role:profile.role,coins:profile.coins,car_number:profile.car_number};
+      Save.raceNumber=String(profile.car_number??'0');persistSave();
+      window.ApexSessionData={verified:true,role:profile.role,username:profile.username,userId:profile.id,coins:profile.coins,inventory:[]};this.enterGame();await ApexShop.refreshInventory();return;
+     }catch(e){
+      lastError=e;
+      if(attempt<3)await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
+     }
+    }
+    console.error('Apex auth restore failed; saved session was kept:',lastError);
+    this.account=null;this.show();
+    document.getElementById('account-error').textContent='Не удалось подключиться для проверки аккаунта. Сохранённый вход не удалён — игра попробует восстановить его автоматически.';
+    clearTimeout(this._restoreRetryTimer);
+    this._restoreRetryTimer=setTimeout(()=>{if(!this.account&&navigator.onLine)this.restore();},10000);
+   })();
+   try{return await this._restorePromise;}finally{this._restorePromise=null;}
+  },
  enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip-balance').textContent=window.ApexFormatCoins?.()||Number(this.account.coins||0).toLocaleString('ru-RU')+' 🪙';document.getElementById('account-chip').style.display='flex';const adminButton=document.getElementById('admin-menu-button');if(adminButton)adminButton.style.display=['admin','owner'].includes(this.account.role)?'inline-flex':'none';updateCoinCounter();UI.showMainMenu();ApexPresence.start();ApexCoinSync.start();ApexInventorySync.start();document.getElementById('account-chip-balance').textContent=ApexFormatCoins();ApexInventorySync.start();document.getElementById('account-chip-balance').textContent=ApexFormatCoins();ApexPrivateAssets.loadPublishedStickers().then(()=>{if((Save.decals||[]).some(d=>String(d.id||'').startsWith('custom_'))||(Save.customParts||[]).length)createPlayerEntity();}).catch(()=>{});},
  async logout(){if(window.ApexTestMode?.active){window.ApexTestMode.stop();return;}ApexPresence.stop();ApexCoinSync.stop();ApexInventorySync.stop();ApexInventorySync.stop();if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
  isLoggedIn(){return !!this.account;}
@@ -3555,6 +3567,8 @@ applyGraphicsQuality();
 updateCoinCounter();
 setInterval(updateCoinCounter, 1000);
 Auth.restore();
+window.addEventListener('online',()=>{if(!Auth.isLoggedIn())Auth.restore();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!Auth.isLoggedIn())Auth.restore();});
 setTimeout(()=>ApexLiveOperations.start(),1500);
 lastTime = performance.now();
 animate(lastTime);
