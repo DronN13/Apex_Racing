@@ -348,6 +348,7 @@ const translations={
 "ВЫБРАТЬ":"SELECT",
 "ДОСТУПНО":"AVAILABLE",
 "НЕДОСТУПНО":"UNAVAILABLE",
+"ТОЛЬКО НАБОР":"ONLY BUNDLE",
 "Бесплатно":"Free",
 "монет":"coins",
 "Этот товар уже есть в твоём инвентаре.":"You already own this item.",
