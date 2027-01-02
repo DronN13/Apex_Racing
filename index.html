@@ -1709,7 +1709,7 @@ function buildTrack(trackDef, target = worldGroup) {
       const group=new THREE.Group();group.position.set(spec.x,-.48,spec.z);group.rotation.y=spec.yaw;group.userData.practiceStructure=true;
       const segments=48, verts=[], indices=[];
       // Upper 220-degree shell: opaque, with a broad open bottom for the car and road.
-      const start=.16*Math.PI, span=.84*Math.PI;
+      const start=0, span=Math.PI;
       for(let j=0;j<=segments;j++){
         const a=start+span*j/segments;
         const x=Math.cos(a)*spec.radius,y=Math.sin(a)*spec.radius;
@@ -1722,12 +1722,12 @@ function buildTrack(trackDef, target = worldGroup) {
       const rimMat=new THREE.MeshStandardMaterial({color:spec.accent,metalness:.2,roughness:.5});
       for(const end of [-1,1]){
         const rim=new THREE.Mesh(new THREE.TorusGeometry(spec.radius,.22,10,48,Math.PI*.84),rimMat);
-        rim.rotation.y=Math.PI/2;rim.position.z=end*spec.length/2;group.add(rim);
+        rim.position.z=end*spec.length/2;group.add(rim);
       }
       // Reinforcement hoops make each tunnel visibly different and opaque.
       for(let z=-spec.length/2+5;z<spec.length/2;z+=10){
         const hoop=new THREE.Mesh(new THREE.TorusGeometry(spec.radius-.08,.13,8,40,Math.PI*.84),rimMat);
-        hoop.rotation.y=Math.PI/2;hoop.position.z=z;group.add(hoop);
+        hoop.position.z=z;group.add(hoop);
       }
       target.add(group);
       driveTubes.push({x:spec.x,z:spec.z,yaw:spec.yaw,halfLength:spec.length/2,radius:spec.radius});
@@ -1996,8 +1996,8 @@ function updatePlayerPhysics(dt) {
         const limit=tube.radius-1.55;
         if(Math.abs(localX)>limit){
           const side=Math.sign(localX)||1;
-          playerCar.pos.x-=Math.sin(tube.yaw)*side*(Math.abs(localX)-limit);
-          playerCar.pos.z-=Math.cos(tube.yaw)*side*(Math.abs(localX)-limit);
+          playerCar.pos.x-=Math.cos(tube.yaw)*side*(Math.abs(localX)-limit);
+          playerCar.pos.z+=Math.sin(tube.yaw)*side*(Math.abs(localX)-limit);
           const nx=side*Math.cos(tube.yaw),nz=-side*Math.sin(tube.yaw);
           const hit=ApexPhysics.bounce(playerCar.vel,-nx,-nz,.18,.28);
           if(hit>2)Sound.crash(Math.min(1,hit/22));
