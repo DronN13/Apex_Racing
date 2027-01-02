@@ -50,6 +50,7 @@
         show('Не удалось запустить игру. Обнови страницу или попробуй позже.');
       });
       window.ApexShell={
+        prepare:function(){show('Завершаем текущую сессию и устанавливаем обновление...');},
         restart:function(nextBuild){
           if(!nextBuild||String(nextBuild)===activeBuild)return;
           activeBuild=String(nextBuild);
