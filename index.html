@@ -1818,6 +1818,7 @@ function findClosestSample(pos) {
 }
 function resetPlayerToTrack() {
   if (!activeTrack || !playerCar) return;
+  if (activeTrack.def?.id === 'test_park') { toast('Возврат на трассу отключён на тестовой площадке.'); return; }
   const cl = findClosestSample(playerCar.pos);
   playerCar.pos.copy(cl.sample.p); playerCar.pos.y += 0.1;
   playerCar.yaw = Math.atan2(cl.sample.tan.x, cl.sample.tan.z);
@@ -1987,7 +1988,7 @@ function updatePlayerPhysics(dt) {
     playerCar.pitch+=(slopePitch-playerCar.pitch)*Math.min(1,dt*8);
   }
   // Hollow tunnel side hitboxes: cars can drive along the inside, but cannot pass through the walls.
-  if(activeTrack.driveTubes?.length){
+  if(activeTrack.def?.id !== 'test_park' && activeTrack.driveTubes?.length){
     for(const tube of activeTrack.driveTubes){
       const dx=playerCar.pos.x-tube.x,dz=playerCar.pos.z-tube.z;
       const localX=dx*Math.cos(tube.yaw)-dz*Math.sin(tube.yaw);
