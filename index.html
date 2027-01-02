@@ -1696,10 +1696,48 @@ function buildTrack(trackDef, target = worldGroup) {
       }
     }
   }
+  const driveTubes=[];
+  if(trackDef.id==='test_park'){
+    // Solid-looking hollow drive-through tunnels. The lower opening stays clear for the road.
+    const tubeSpecs=[
+      {x:-105,z:12,yaw:0,length:58,radius:7.2,color:0x475569,accent:0xf97316},
+      {x:0,z:-112,yaw:Math.PI*.5,length:52,radius:6.2,color:0x2563eb,accent:0x93c5fd},
+      {x:108,z:8,yaw:-.28,length:64,radius:8.1,color:0x64748b,accent:0xfacc15},
+      {x:0,z:116,yaw:0,length:44,radius:5.5,color:0x166534,accent:0x86efac}
+    ];
+    tubeSpecs.forEach((spec,index)=>{
+      const group=new THREE.Group();group.position.set(spec.x,-.48,spec.z);group.rotation.y=spec.yaw;group.userData.practiceStructure=true;
+      const segments=48, verts=[], indices=[];
+      // Upper 220-degree shell: opaque, with a broad open bottom for the car and road.
+      const start=.16*Math.PI, span=.84*Math.PI;
+      for(let j=0;j<=segments;j++){
+        const a=start+span*j/segments;
+        const x=Math.cos(a)*spec.radius,y=Math.sin(a)*spec.radius;
+        verts.push(x,y,-spec.length/2,x,y,spec.length/2);
+        if(j<segments){const n=j*2;indices.push(n,n+1,n+2,n+1,n+3,n+2);}
+      }
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals();
+      const shell=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:spec.color,metalness:.28,roughness:.62,side:THREE.DoubleSide}));
+      shell.castShadow=true;shell.receiveShadow=true;group.add(shell);
+      const rimMat=new THREE.MeshStandardMaterial({color:spec.accent,metalness:.2,roughness:.5});
+      for(const end of [-1,1]){
+        const rim=new THREE.Mesh(new THREE.TorusGeometry(spec.radius,.22,10,48,Math.PI*.84),rimMat);
+        rim.rotation.y=Math.PI/2;rim.position.z=end*spec.length/2;group.add(rim);
+      }
+      // Reinforcement hoops make each tunnel visibly different and opaque.
+      for(let z=-spec.length/2+5;z<spec.length/2;z+=10){
+        const hoop=new THREE.Mesh(new THREE.TorusGeometry(spec.radius-.08,.13,8,40,Math.PI*.84),rimMat);
+        hoop.rotation.y=Math.PI/2;hoop.position.z=z;group.add(hoop);
+      }
+      target.add(group);
+      driveTubes.push({x:spec.x,z:spec.z,yaw:spec.yaw,halfLength:spec.length/2,radius:spec.radius});
+      structures.push({x:spec.x,z:spec.z,type:'drive-tube-'+(index+1)});
+    });
+  }
   if(trackDef.id==='test_park'){
     target.children.forEach(obj=>{obj.visible=(obj===ground)||obj.userData.practiceGround===true||obj.userData.practiceStructure===true;});
   }
-  activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, jumpPads, jumpRamps, structures, length, grip: road.grip, groundY: getTerrainY };
+  activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, jumpPads, jumpRamps, driveTubes, structures, length, grip: road.grip, groundY: getTerrainY };
   return activeTrack;
 }
 
@@ -1947,6 +1985,25 @@ function updatePlayerPhysics(dt) {
     playerCar.roll+=(0-playerCar.roll)*Math.min(1,dt*(Math.abs(playerCar.roll)>1.15?1.8:6));
     playerCar.pitch=Math.atan2(Math.sin(playerCar.pitch),Math.cos(playerCar.pitch));
     playerCar.pitch+=(slopePitch-playerCar.pitch)*Math.min(1,dt*8);
+  }
+  // Hollow tunnel side hitboxes: cars can drive along the inside, but cannot pass through the walls.
+  if(activeTrack.driveTubes?.length){
+    for(const tube of activeTrack.driveTubes){
+      const dx=playerCar.pos.x-tube.x,dz=playerCar.pos.z-tube.z;
+      const localX=dx*Math.cos(tube.yaw)-dz*Math.sin(tube.yaw);
+      const localZ=dx*Math.sin(tube.yaw)+dz*Math.cos(tube.yaw);
+      if(Math.abs(localZ)<=tube.halfLength-1.2 && playerCar.pos.y<7.5){
+        const limit=tube.radius-1.55;
+        if(Math.abs(localX)>limit){
+          const side=Math.sign(localX)||1;
+          playerCar.pos.x-=Math.sin(tube.yaw)*side*(Math.abs(localX)-limit);
+          playerCar.pos.z-=Math.cos(tube.yaw)*side*(Math.abs(localX)-limit);
+          const nx=side*Math.cos(tube.yaw),nz=-side*Math.sin(tube.yaw);
+          const hit=ApexPhysics.bounce(playerCar.vel,-nx,-nz,.18,.28);
+          if(hit>2)Sound.crash(Math.min(1,hit/22));
+        }
+      }
+    }
   }
   for (const col of activeTrack.colliders) {
     const dx = playerCar.pos.x - col.x, dz = playerCar.pos.z - col.z;
