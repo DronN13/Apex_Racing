@@ -912,12 +912,36 @@ const translations={
 " милый набор.":" a cute pack.",
 " мемный набор.":" a meme pack.",
 " набор победителя.":" a winner's pack.",
+"ГОТОВО":"DONE",
+"Сначала купи наклейки":"Purchase stickers",
+"кг":"kg",
+"игроков":"players",
+"ВОЙТИ":"SIGN IN",
+"Сообщения сохраняются в истории комнаты.":"Messages are saved in the room history.",
+"СОЗДАТЕЛЬ":"OWNER",
+"ГОТОВ":"READY",
+"без звука":"muted",
+"голос включён":"voice enabled",
+"Подожди немного перед следующим сообщением.":"Please wait a moment before sending another message.",
+"ВКЛЮЧИТЬ МИКРОФОН":"ENABLE MICROPHONE",
+"покинул комнату.":"left the room.",
+"редактор доступен только администраторам.":"the editor is available to administrators only.",
+"Получен подарок: ":"Gift received: ",
+"Тестовый режим доступен только администратору.":"Test mode is available to administrators only.",
+"Сначала выйди из мультиплеерной комнаты.":"Leave the multiplayer room first.",
+"Файл":"File",
+"РЕЖИМ ТЕСТИРОВЩИКА":"TESTER MODE",
+"СВЕРНУТЬ":"COLLAPSE",
+"КОПИРОВАТЬ ЛОГ":"COPY LOG",
+"ОЧИСТИТЬ ЛОГ":"CLEAR LOG",
+"T — открыть/закрыть":"T — open/close",
 };
 const reverse={};
 Object.keys(translations).forEach(ru=>{reverse[translations[ru]]=ru;});
 let language='en',observer=null;
 function translateString(value){
  if(!value)return value;
+ if(language==='en'&&value==='Вы')return 'You';
  const dict=language==='en'?translations:reverse;
  if(dict[value])return dict[value];
  let result=value;
