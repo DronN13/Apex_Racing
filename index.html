@@ -304,6 +304,7 @@
     <div id="account-error" class="account-error"></div>
     <button id="account-submit" class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="Auth.submit()">ЗАРЕГИСТРИРОВАТЬСЯ</button>
     <button id="account-switch" class="account-switch" style="width:100%;" onclick="Auth.toggleMode()">Уже есть аккаунт? Войти</button>
+    <div class="language-picker" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-size:12px;color:var(--muted);"><label for="account-language">Language / Язык</label><select id="account-language" aria-label="Language" onchange="ApexI18n.setLanguage(this.value)" style="width:auto;min-width:112px;padding:7px 10px;"><option value="en">English</option><option value="ru">Русский</option></select></div>
     <div style="font-size:10px;line-height:1.5;color:rgba(255,255,255,.45);margin-top:8px;">Аккаунт хранится на сервере Apex Racing и доступен на других устройствах.</div>
   </div>
 </div>
@@ -585,6 +586,8 @@
       <h2 class="font-racing" style="margin:0;">НАСТРОЙКИ</h2>
       <button class="btn" onclick="UI.showMainMenu()">✕</button>
     </div>
+    <label class="field-label" for="settings-language">Language / Язык</label>
+    <select id="settings-language" onchange="ApexI18n.setLanguage(this.value)" style="margin-bottom:14px;"><option value="en">English</option><option value="ru">Русский</option></select>
     <div class="glass" style="padding:14px;margin-bottom:16px;">
       <div style="font-weight:800;margin-bottom:8px;">АККАУНТ</div>
       <label class="field-label" for="s-account-username">Текущий никнейм</label>
@@ -3685,5 +3688,6 @@ animate(lastTime);
 <script src="./track-editor.js?v=20270102.1"></script>
 <script src="./apex-features.js?v=20270102.21"></script>
 <script src="./tester-mode.js?v=20270102.26"></script>
+<script src="./localization.js?v=20270102.27"></script>
 </body>
 </html>
