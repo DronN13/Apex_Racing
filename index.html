@@ -3247,23 +3247,35 @@ window.addEventListener('keyup', e => {
   keys[e.code] = false;
   if (e.code === 'Tab') document.getElementById('tab-overlay').classList.add('hidden');
 });
-// В гараже камера вращается только при зажатой правой кнопке мыши.
-canvas.addEventListener('mousedown', e => {
-  if (Mode === 'garage' && e.button === 2) {
-    e.preventDefault();
-    gDragging = true; gLastX = e.clientX; gLastY = e.clientY;
-  }
-});
-canvas.addEventListener('contextmenu', e => { if (Mode === 'garage') e.preventDefault(); });
-window.addEventListener('mouseup', e => { if (e.button === 2) gDragging = false; });
-window.addEventListener('mousemove', e => {
+// Управление камерой гаража: фон overlay закрывает canvas, поэтому
+// принимаем ввод на самом overlay, но не на панели с кнопками и настройками.
+const garageOverlay = document.getElementById('garage-ui');
+const isGarageViewTarget = target =>
+  Mode === 'garage' && (target === garageOverlay || target === canvas);
+
+window.addEventListener('pointerdown', e => {
+  if (e.button !== 2 || !isGarageViewTarget(e.target)) return;
+  e.preventDefault();
+  gDragging = true; gLastX = e.clientX; gLastY = e.clientY;
+}, true);
+window.addEventListener('contextmenu', e => {
+  if (Mode === 'garage' && (e.target === garageOverlay || e.target === canvas)) e.preventDefault();
+}, true);
+window.addEventListener('pointerup', e => { if (e.button === 2) gDragging = false; }, true);
+window.addEventListener('pointercancel', () => { gDragging = false; }, true);
+window.addEventListener('blur', () => { gDragging = false; });
+window.addEventListener('pointermove', e => {
   if (Mode === 'garage' && gDragging) {
     gYaw -= (e.clientX - gLastX) * 0.008;
     gPitch = Math.max(0.06, Math.min(0.85, gPitch + (e.clientY - gLastY) * 0.006));
     gLastX = e.clientX; gLastY = e.clientY;
   }
-});
-canvas.addEventListener('wheel', e => { if (Mode === 'garage') gDist = Math.max(4.5, Math.min(12.5, gDist + e.deltaY * 0.005)); }, { passive: true });
+}, true);
+window.addEventListener('wheel', e => {
+  if (!isGarageViewTarget(e.target)) return;
+  e.preventDefault();
+  gDist = Math.max(4.5, Math.min(12.5, gDist + e.deltaY * 0.005));
+}, { passive: false, capture: true });
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); applyGraphicsQuality(); });
 
 const SUPABASE_URL='https://omtzalittmvpgbbwmxds.supabase.co';
