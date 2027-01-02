@@ -157,19 +157,14 @@
   #apex-shop-modal.apex-shop-showroom #apex-shop-preview { display:none !important; }
   #apex-shop-modal.apex-shop-showroom #apex-shop-items { display:flex !important; flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; flex-direction:column; gap:8px; padding:8px 4px 12px 0; margin:8px 0 0; grid-template-columns:none !important; }
   #apex-shop-modal.apex-shop-showroom #apex-shop-items .apex-car-choice { flex:none; width:100%; text-align:left; justify-content:space-between; min-height:58px; }
-  #apex-cars-showroom-stage { position:fixed; left:calc(min(350px,32vw) + 42px); right:22px; top:28px; bottom:28px; z-index:151; border:1px solid rgba(255,255,255,.14); border-radius:20px; overflow:hidden; background:radial-gradient(ellipse at 50% 65%,rgba(249,115,22,.2),rgba(7,12,22,.94) 68%); box-shadow:0 24px 70px rgba(0,0,0,.55); opacity:0; transform:translateX(28px); animation:apexCarsStageIn .55s cubic-bezier(.2,.8,.2,1) .08s forwards; }
-  #apex-cars-showroom-stage canvas { width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
-  #apex-cars-showroom-stage canvas:active { cursor:grabbing; }
-  #apex-cars-showroom-info { position:absolute;left:22px;bottom:18px;max-width:min(520px,78%);padding:16px 20px;background:rgba(3,7,14,.8);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:14px; }
+  #apex-cars-showroom-info { position:fixed;right:28px;bottom:24px;z-index:152;width:min(390px,42vw);padding:16px 20px;background:rgba(3,7,14,.84);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.4);pointer-events:auto; }
   #apex-cars-showroom-info h2 { margin:0 0 6px;font-family:Orbitron,sans-serif; }
   @keyframes apexShopPanelSlide { from { opacity:.72; transform:translate(calc(50vw - 175px),-50%); } to { opacity:1; transform:translate(0,-50%); } }
-  @keyframes apexCarsStageIn { to { opacity:1; transform:translateX(0); } }
   @media(max-width:760px){
     #main-menu.showroom-mode > div:first-child { bottom:12px; right:14px; }
     #main-menu.showroom-mode > div:first-child h1 { font-size:20px !important; }
     #apex-shop-modal.apex-shop-showroom > .glass { left:8px; width:38vw !important; height:calc(100vh - 20px); max-height:calc(100vh - 20px) !important; padding:10px !important; }
-    #apex-cars-showroom-stage { left:calc(38vw + 22px); right:8px; top:10px; bottom:10px; }
-    #apex-cars-showroom-info { left:8px; bottom:8px; max-width:94%; padding:9px 11px; font-size:11px; }
+    #apex-cars-showroom-info { right:8px; bottom:8px; width:min(390px,56vw); padding:9px 11px; font-size:11px; }
     #apex-cars-showroom-info h2 { font-size:14px; }
   }
   #main-menu {
@@ -2619,29 +2614,58 @@ const ApexShop = {
       const list=grid;list.innerHTML='';
       const carShopItems=new Map(catalog.filter(item=>item[0]==='Автомобили').map(item=>[item[1].slice(4),item]));
       const getCarShopItem=carId=>carId==='apex_omega'?catalog.find(item=>item[1]==='founder_omega_bundle'):carShopItems.get(carId);
-      let selected=CARS.find(c=>c.id===Save.carId)||CARS[0],model=null,renderer=null,scene=null,frame=0,dragging=false,lastX=0,lastY=0;
+      let selected=CARS.find(c=>c.id===Save.carId)||CARS.find(c=>ownsCar(c.id))||CARS[0],previewModel=null,dragging=false,lastX=0;
+      const originalPlayerRoot=playerCar?.mesh?.root||null;
+      if(originalPlayerRoot)scene.remove(originalPlayerRoot);
       panel.querySelector('#apex-shop-tabs').style.display='none';intro.style.display='none';preview.style.display='none';
       list.className='';list.style.cssText='display:flex;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;flex-direction:column;gap:8px;padding:8px 4px 12px 0;margin:8px 0 0;';
-      const stage=document.createElement('div');stage.id='apex-cars-showroom-stage';
-      stage.innerHTML='<canvas id="apex-cars-showroom-canvas"></canvas><div id="apex-cars-showroom-info"><h2 id="apex-cars-showroom-name"></h2><div id="apex-cars-showroom-desc" style="color:#cbd5e1;font-size:13px"></div><div id="apex-cars-showroom-spec" style="font-size:11px;color:#f97316;margin-top:8px"></div><button id="apex-cars-showroom-select" class="btn btn-primary" style="margin-top:10px">ВЫБРАТЬ АВТОМОБИЛЬ</button><div style="font-size:10px;color:#94a3b8;margin-top:7px">Зажми левую кнопку мыши и двигай курсор, чтобы вращать машину.</div></div>';
-      root.appendChild(stage);
-      const canvas=stage.querySelector('canvas'),nameEl=stage.querySelector('#apex-cars-showroom-name'),descEl=stage.querySelector('#apex-cars-showroom-desc'),specEl=stage.querySelector('#apex-cars-showroom-spec'),selectBtn=stage.querySelector('#apex-cars-showroom-select');
-      const drawList=()=>{list.innerHTML=CARS.map(c=>{const item=getCarShopItem(c.id),cost=ownsCar(c.id)?'ДОСТУПЕН':!item?'НЕДОСТУПНО':item[3]===0?'ПОЛУЧИТЬ':item[3].toLocaleString('ru-RU')+' 🪙';return '<button class="btn apex-car-choice '+(c.id===selected.id?'btn-active':'')+'" data-car-choice="'+c.id+'"><span>🚘 '+c.name+'</span><small style="color:#facc15">'+cost+'</small></button>';}).join('');list.querySelectorAll('[data-car-choice]').forEach(b=>b.onclick=()=>{selected=CARS.find(c=>c.id===b.dataset.carChoice)||selected;drawList();drawInfo();});};
-      const drawInfo=()=>{nameEl.textContent=selected.name;descEl.textContent=selected.desc||'Предпросмотр автомобиля';specEl.textContent=(selected.defaultEngine||'—')+' · '+(selected.defaultDrive||'—')+' · '+(selected.baseMass||'—')+' кг · '+(selected.bodyStyle||'автомобиль');const shopItem=getCarShopItem(selected.id);selectBtn.textContent=ownsCar(selected.id)?(Save.carId===selected.id?'УЖЕ ВЫБРАНО':'ВЫБРАТЬ АВТОМОБИЛЬ'):!shopItem?'НЕДОСТУПНО':shopItem[3]===0?'ПОЛУЧИТЬ':'КУПИТЬ';if(model){scene.remove(model.root);model.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});}model=buildCarMesh(selected,{...DEFAULT_SAVE,bodyColor:selected.defaultColor||'#ef4444',rimColor:'#dbeafe',tint:'light',decals:[]});model.root.position.y=.05;model.root.rotation.set(0,0,0);scene.add(model.root);};
-      try{
-        scene=new THREE.Scene();scene.background=new THREE.Color(0x090f1b);
-        const camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(6,3.2,7);camera.lookAt(0,.55,0);
-        renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});window.__apexCarsShowroomRenderer=renderer;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
-        scene.add(new THREE.HemisphereLight(0xffffff,0x263449,1.8));const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(4,8,6);scene.add(key);const fill=new THREE.DirectionalLight(0xf97316,.8);fill.position.set(-5,3,-4);scene.add(fill);
-        const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x101827,roughness:.82,metalness:.15}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;scene.add(floor);
-        const resize=()=>{const w=canvas.clientWidth||800,h=canvas.clientHeight||600;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};resize();window.addEventListener('resize',resize);window.__apexCarsShowroomResize=resize;
-        canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture?.(e.pointerId);});
-        canvas.addEventListener('pointermove',e=>{if(!dragging||!model)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;model.root.rotation.y+=dx*.012;model.root.rotation.x+=dy*.009;});
-        const stopDrag=()=>{dragging=false;};canvas.addEventListener('pointerup',stopDrag);canvas.addEventListener('pointercancel',stopDrag);canvas.addEventListener('lostpointercapture',stopDrag);
-        const animate=()=>{if(!root.isConnected||!root.classList.contains('apex-shop-showroom'))return;frame=requestAnimationFrame(animate);window.__apexCarsShowroomFrame=frame;if(model&&!dragging)model.root.rotation.y+=.003;renderer.render(scene,camera);};animate();
-        drawInfo();
-      }catch(e){descEl.textContent='Не удалось создать 3D-предпросмотр: '+e.message;}
-      drawList();
+      const info=document.createElement('div');info.id='apex-cars-showroom-info';
+      info.innerHTML='<h2 id="apex-cars-showroom-name"></h2><div id="apex-cars-showroom-desc" style="color:#cbd5e1;font-size:13px"></div><div id="apex-cars-showroom-spec" style="font-size:11px;color:#f97316;margin-top:8px"></div><button id="apex-cars-showroom-select" class="btn btn-primary" style="margin-top:10px">ВЫБРАТЬ АВТОМОБИЛЬ</button><div style="font-size:10px;color:#94a3b8;margin-top:7px">Автомобиль вращается на главном пьедестале.</div>';
+      root.appendChild(info);
+      const nameEl=info.querySelector('#apex-cars-showroom-name'),descEl=info.querySelector('#apex-cars-showroom-desc'),specEl=info.querySelector('#apex-cars-showroom-spec'),selectBtn=info.querySelector('#apex-cars-showroom-select');
+      const disposePreview=()=>{
+        if(!previewModel)return;
+        scene.remove(previewModel.root);
+        previewModel.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});
+        previewModel=null;
+      };
+      const drawList=()=>{
+        list.innerHTML=CARS.map(c=>{
+          const item=getCarShopItem(c.id),ownedCar=ownsCar(c.id);
+          const status=ownedCar?(Save.carId===c.id?'ВЫБРАНО':'ДОСТУПНО'):!item?'НЕДОСТУПНО':Number(item[3])===0?'ПОЛУЧИТЬ':Number(item[3]).toLocaleString('ru-RU')+' 🪙';
+          return '<button class="btn apex-car-choice '+(c.id===selected.id?'btn-active':'')+'" data-car-choice="'+c.id+'"><span>🚘 '+c.name+'</span><small style="color:'+(ownedCar?'#4ade80':'#facc15')+'">'+status+'</small></button>';
+        }).join('');
+        list.querySelectorAll('[data-car-choice]').forEach(b=>b.onclick=()=>{
+          selected=CARS.find(c=>c.id===b.dataset.carChoice)||selected;
+          drawList();drawInfo();
+        });
+      };
+      const drawInfo=()=>{
+        nameEl.textContent=selected.name;descEl.textContent=selected.desc||'Предпросмотр автомобиля';
+        specEl.textContent=(selected.defaultEngine||'—')+' · '+(selected.defaultDrive||'—')+' · '+(selected.baseMass||'—')+' кг · '+(selected.bodyStyle||'автомобиль');
+        const shopItem=getCarShopItem(selected.id),ownedCar=ownsCar(selected.id);
+        selectBtn.disabled=false;
+        selectBtn.textContent=ownedCar?(Save.carId===selected.id?'ВЫБРАНО':'ВЫБРАТЬ'):!shopItem?'НЕДОСТУПНО':Number(shopItem[3])===0?'ПОЛУЧИТЬ':'КУПИТЬ';
+        disposePreview();
+        previewModel=buildCarMesh(selected,{...DEFAULT_SAVE,bodyColor:selected.defaultColor||'#ef4444',rimColor:'#dbeafe',tint:'light',decals:[]});
+        previewModel.root.position.set(0,.05,0);previewModel.root.rotation.set(0,0,0);scene.add(previewModel.root);
+      };
+      const pedestalCanvas=canvas;
+      const beginRotate=e=>{if(!previewModel)return;dragging=true;lastX=e.clientX;pedestalCanvas.setPointerCapture?.(e.pointerId);};
+      const moveRotate=e=>{if(!dragging||!previewModel)return;previewModel.root.rotation.y+=(e.clientX-lastX)*.012;lastX=e.clientX;};
+      const stopRotate=()=>{dragging=false;};
+      pedestalCanvas.addEventListener('pointerdown',beginRotate);
+      pedestalCanvas.addEventListener('pointermove',moveRotate);
+      pedestalCanvas.addEventListener('pointerup',stopRotate);
+      pedestalCanvas.addEventListener('pointercancel',stopRotate);
+      window.__apexCarsShowroomPedestalHandlers={pedestalCanvas,beginRotate,moveRotate,stopRotate};
+      const animatePedestal=()=>{
+        if(!root.isConnected||!root.classList.contains('apex-shop-showroom'))return;
+        window.__apexCarsShowroomFrame=requestAnimationFrame(animatePedestal);
+        if(previewModel&&!dragging)previewModel.root.rotation.y+=.003;
+      };
+      animatePedestal();
+      drawInfo();drawList();
       selectBtn.onclick=async()=>{
         if(ownsCar(selected.id)){
           Save.carId=selected.id;persistSave();drawList();drawInfo();toast('Автомобиль выбран');return;
@@ -2654,16 +2678,15 @@ const ApexShop = {
         if(ok){
           owned.clear();(window.ApexSessionData?.inventory||[]).forEach(value=>owned.add(value));
           Save.carId=selected.id;persistSave();
-          drawList();drawInfo();
-          toast('Автомобиль приобретён и выбран.');
+          drawList();drawInfo();toast('Автомобиль приобретён и выбран.');
         }
       };
     };
     const leaveCarsShowroom=()=>{
       if(window.__apexCarsShowroomFrame)cancelAnimationFrame(window.__apexCarsShowroomFrame);
-      if(window.__apexCarsShowroomResize){window.removeEventListener('resize',window.__apexCarsShowroomResize);window.__apexCarsShowroomResize=null;}
-      if(window.__apexCarsShowroomRenderer){try{window.__apexCarsShowroomRenderer.dispose();window.__apexCarsShowroomRenderer.forceContextLoss();}catch(_){ }window.__apexCarsShowroomRenderer=null;}
-      document.getElementById('apex-cars-showroom-stage')?.remove();
+      const handlers=window.__apexCarsShowroomPedestalHandlers;
+      if(handlers){handlers.pedestalCanvas.removeEventListener('pointerdown',handlers.beginRotate);handlers.pedestalCanvas.removeEventListener('pointermove',handlers.moveRotate);handlers.pedestalCanvas.removeEventListener('pointerup',handlers.stopRotate);handlers.pedestalCanvas.removeEventListener('pointercancel',handlers.stopRotate);window.__apexCarsShowroomPedestalHandlers=null;}
+      document.getElementById('apex-cars-showroom-info')?.remove();
       root.classList.remove('apex-shop-showroom');root.style.background='rgba(0,0,0,.76)';
       document.getElementById('main-menu')?.classList.remove('showroom-mode');
       const panel=root.firstElementChild,heading=panel.querySelector('h2'),close=panel.querySelector('#apex-shop-close'),intro=panel.querySelector('p');
@@ -2671,6 +2694,7 @@ const ApexShop = {
       heading.textContent='МАГАЗИН';heading.style.marginLeft='';panel.querySelector('div:first-child').style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px';close.textContent='✕';close.title='';close.removeAttribute('aria-label');close.style.cssText='';close.onclick=()=>{if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }}root.remove();};
       intro.style.display='';panel.querySelector('#apex-shop-tabs').style.display='flex';preview.style.display='none';
       grid.className='grid-3';grid.style.cssText='';
+      createPlayerEntity();
       renderTab('packs');
     };
     tabButtons.forEach(b=>b.onclick=()=>{
