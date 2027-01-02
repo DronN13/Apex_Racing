@@ -21,15 +21,30 @@ window.ApexScenery = (() => {
   };
   const DECOR = { pine:'Ель', oak:'Дуб', birch:'Берёза', autumn:'Осеннее дерево', sakura:'Сакура', palm:'Пальма', cactus:'Кактус', bush:'Куст',
     rock:'Камень', tires:'Стопка шин', cone:'Конус', barrier:'Бетонный блок', hay:'Тюк сена', flag:'Флаг', lamp:'Фонарь', billboard:'Рекламный щит',
-    tent:'Шатёр', stand:'Трибуна', house:'Домик', ramp:'Трамплин' };
+    tent:'Шатёр', stand:'Трибуна', house:'Домик', ramp:'Горка',
+    skyscraper:'Небоскрёб', office:'Офисный центр', apartment:'Жилой дом', shop:'Магазин с вывеской', garage:'Боксы', tower:'Башня судей',
+    crane:'Стройкран', container:'Контейнеры', arch:'Арка над дорогой', fence:'Забор', fountain:'Фонтан', windmill:'Ветряк', neon:'Неоновая вывеска' };
+  const CATEGORIES = {
+    'Здания': ['skyscraper','office','apartment','house','shop','garage','tower','stand'],
+    'Природа': ['pine','oak','birch','autumn','sakura','palm','cactus','bush','rock'],
+    'Разное': ['billboard','neon','arch','fence','lamp','flag','tent','fountain','windmill','crane','container','tires','cone','barrier','hay','ramp']
+  };
+  // Препятствия и элементы, которые ставятся только на дорогу
+  const ROAD_PROPS = { cone:'Конус', tires:'Шины', barrier:'Бетонный блок', hay:'Тюк сена', ramp:'Трамплин', gap:'Прыжок через яму', boost:'Ускоритель', oil:'Масло', bump:'Лежачий полицейский' };
 
   function random(seed) { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const noise = (x, z) => Math.sin(x*1.7+z*.9)*.5 + Math.sin(x*3.9-z*3.1)*.3 + Math.sin(x*8.3+z*7.7)*.2;
 
   // ---------- склейка частей модели с цветом в вершинах ----------
   function builder() {
-    const pos = [], col = [];
+    const pos = [], col = [], gpos = [], gcol = [];
     return {
+      // светящаяся деталь (окно, вывеска): рисуется без теней
+      glow(w,h,l,color,x,y,z,ry=0) {
+        const g = new THREE.BoxGeometry(w,h,l).toNonIndexed(); g.applyMatrix4(new THREE.Matrix4().makeRotationY(ry).setPosition(x,y,z));
+        const p = g.attributes.position, c = new THREE.Color(color);
+        for (let i=0;i<p.count;i++) { gpos.push(p.getX(i),p.getY(i),p.getZ(i)); gcol.push(c.r,c.g,c.b); }
+      },
       add(geo, color, x=0, y=0, z=0, o={}) {
         const g = geo.index ? geo.toNonIndexed() : geo;
         const m = new THREE.Matrix4().compose(new THREE.Vector3(x,y,z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx||0,o.ry||0,o.rz||0,'YXZ')), new THREE.Vector3(o.sx||1,o.sy||1,o.sz||1));
@@ -44,7 +59,9 @@ window.ApexScenery = (() => {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
         g.setAttribute('color', new THREE.Float32BufferAttribute(col,3));
-        g.computeVertexNormals(); return g;
+        g.computeVertexNormals();
+        if (gpos.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(gpos,3)); w.setAttribute('color', new THREE.Float32BufferAttribute(gcol,3)); g.userData.glow = w; }
+        return g;
       }
     };
   }
@@ -133,23 +150,71 @@ window.ApexScenery = (() => {
       b.add(bx(6,3.6,5), '#e7d8c3', 0,1.8,0); b.add(new THREE.ConeGeometry(4.9,2.6,4), '#a8432f', 0,4.9,0,{ry:Math.PI/4});
       b.add(bx(1.1,2.1,.1), '#6b4226', 0,1.05,2.52); for (const x of [-1.9,1.9]) b.add(bx(1.2,1.1,.1), '#7dd3fc', x,2.1,2.52);
       b.add(bx(.7,1.6,.7), '#8b3a2a', 1.6,5,-.8);
+    } else if (type==='skyscraper' || type==='office' || type==='apartment') {
+      const [w,h,d,body,floor,cols,lit] = { skyscraper:[10,44,10,'#1f3350',2.6,4,['#bfe3ff','#7dd3fc','#fef3c7','#16263f']],
+        office:[16,20,11,'#5b6675',3.2,6,['#fde68a','#fff7d6','#334155','#93c5fd']], apartment:[12,15,9,'#b5654a',2.9,4,['#fde68a','#fbbf24','#3b2a25','#3b2a25']] }[type];
+      const rnd = random(type.length*97);
+      b.add(bx(w,h,d), body, 0,h/2,0,{vary:.03}); b.add(bx(w+.5,.5,d+.5), '#2b3440', 0,h+.25,0); b.add(bx(w*.35,1.6,d*.35), '#475569', w*.2,h+1.3,0);
+      if (type==='skyscraper') { b.add(cyl(.12,.2,7,6), '#9ca3af', -w*.2,h+4,0); b.glow(.5,.5,.5,'#ff3b3b', -w*.2,h+7.6,0); }
+      for (let y=2.2; y<h-1; y+=floor) for (let face=0; face<4; face++) {
+        const span = face%2 ? d : w, n = face%2 ? Math.max(2, cols-2) : cols, ry = face*Math.PI/2, off = (face%2 ? w : d)/2 + .04;
+        for (let i=0;i<n;i++) { const u = (i+.5)/n*span - span/2; b.glow(span/n*.62, floor*.5, .08, lit[(rnd()*lit.length)|0], Math.sin(ry)*off + Math.cos(ry)*u, y, Math.cos(ry)*off - Math.sin(ry)*u, ry); }
+      }
+    } else if (type==='shop') {
+      b.add(bx(11,4.6,7), '#d9d2c3', 0,2.3,0); b.add(bx(11.6,.4,7.6), '#334155', 0,4.8,0); b.add(bx(10.6,.25,1.5), '#dc2626', 0,3.2,4.1,{rx:.2});
+      for (const x of [-3.4,0,3.4]) b.glow(2.6,2.1,.1,'#a5e4ff', x,1.6,3.55);
+      b.add(bx(7,1.2,.3), '#111827', 0,5.6,2.6); b.glow(6.2,.5,.1,'#ff4fa3', 0,5.6,2.8);
+    } else if (type==='garage') {
+      b.add(bx(18,4.4,7), '#c3c9d2', 0,2.2,0); b.add(bx(19,.35,8.4), '#1f2937', 0,4.6,.4);
+      for (let i=0;i<4;i++) { b.add(bx(3.4,3,.2), '#1f2937', -6.3+i*4.2,1.5,3.5); b.add(bx(3.4,.3,.24), ['#ef4444','#3b82f6','#facc15','#22c55e'][i], -6.3+i*4.2,3.25,3.52); }
+    } else if (type==='tower') {
+      b.add(cyl(1.5,2.1,11,8), '#d1d5db', 0,5.5,0); b.add(cyl(3.6,2.8,3,8), '#334155', 0,12.4,0); b.add(cyl(4,4,.5,8), '#dc2626', 0,14.2,0); b.add(cyl(.1,.1,3,6), '#9ca3af', 0,15.9,0);
+      for (let i=0;i<8;i++) { const a = i*Math.PI/4 + Math.PI/8; b.glow(2.1,1.3,.1,'#bfe3ff', Math.sin(a)*3.15, 12.5, Math.cos(a)*3.15, a); }
+    } else if (type==='crane') {
+      b.add(bx(1.1,26,1.1), '#f2b705', 0,13,0); b.add(bx(22,1,1), '#f2b705', 7,25.6,0); b.add(bx(3,1.8,2), '#475569', -5,25.2,0);
+      b.add(bx(1.8,1.6,1.8), '#334155', 0,24,0); b.add(cyl(.05,.05,11,4), '#111827', 15,19.5,0); b.add(bx(2.4,1.4,1.4), '#b45309', 15,13.6,0); b.add(bx(4,.8,4), '#6b7280', 0,.4,0);
+    } else if (type==='container') {
+      [[0,1.3,0,'#b91c1c'],[6.3,1.3,.2,'#1d4ed8'],[2.6,3.95,0,'#15803d']].forEach(([x,y,z,c]) => { b.add(bx(6,2.6,2.5), c, x,y,z);
+        for (let i=-2;i<=2;i++) b.add(bx(.12,2.3,2.56), c, x+i*1.1,y,z,{vary:.2}); });
+    } else if (type==='arch') {
+      for (const x of [-12,12]) b.add(bx(1.4,8,1.4), '#e11d48', x,4,0);
+      b.add(bx(25.4,1.8,1), '#111827', 0,8.4,0); b.glow(23,.4,1.06,'#facc15', 0,8.9,0); b.glow(23,.4,1.06,'#22d3ee', 0,7.9,0);
+    } else if (type==='fence') {
+      for (let i=-3;i<=3;i++) b.add(cyl(.09,.09,1.7,5), '#9ca3af', i*1.2,.85,0);
+      for (const y of [.5,1.0,1.55]) b.add(bx(7.3,.1,.1), '#cbd5e1', 0,y,0);
+    } else if (type==='fountain') {
+      b.add(cyl(3.2,3.4,.9,18), '#cbd5e1', 0,.45,0); b.glow(4.4,.08,4.4,'#38bdf8', 0,.92,0,Math.PI/4); b.add(cyl(.4,.6,2.4,10), '#e2e8f0', 0,2,0);
+      b.add(cyl(1.4,.5,.4,14), '#cbd5e1', 0,3.3,0); b.add(new THREE.ConeGeometry(.5,1.8,10), '#bae6fd', 0,4.3,0);
+    } else if (type==='windmill') {
+      b.add(cyl(.5,1.1,20,10), '#e5e7eb', 0,10,0); b.add(bx(1.4,1.4,2.4), '#d1d5db', 0,20.3,.3);
+      for (let i=0;i<3;i++) { const a = i*Math.PI*2/3; b.add(bx(.7,9,.15), '#f8fafc', Math.sin(a)*4.6, 20.3+Math.cos(a)*4.6, 1.6, {rz:-a}); }
+    } else if (type==='neon') {
+      for (const x of [-2.4,2.4]) b.add(cyl(.12,.12,3,6), '#1f2937', x,1.5,0);
+      b.add(bx(6,3,.3), '#0b0f1c', 0,4.2,0);
+      for (const [w,h,x,y,c] of [[5.4,.18,0,5.45,'#ff2bd6'],[5.4,.18,0,2.95,'#ff2bd6'],[.18,2.6,-2.75,4.2,'#22d3ee'],[.18,2.6,2.75,4.2,'#22d3ee'],[3.6,.45,0,4.6,'#facc15'],[2.4,.35,-.4,3.75,'#4ade80']]) b.glow(w,h,.4,c,x,y,0);
     } else if (type==='ramp') {
       const g = bx(9,.5,9); b.add(g, '#f59e0b', 0,.9,0,{rx:-.2}); for (const x of [-4.4,4.4]) b.add(bx(.3,1.2,8.6), '#475569', x,.5,0,{rx:-.2});
     }
     return (cache[type] = b.geometry());
   }
-  let sharedMat;
+  let sharedMat, glowMat;
   const material = () => sharedMat || (sharedMat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.86, metalness:.04, flatShading:true, side:THREE.DoubleSide }));
 
   // Радиус столкновения объекта (0 — проезжаем насквозь)
-  const COLLIDE = { pine:1.1, oak:1.1, birch:.8, autumn:1.1, sakura:1.1, snowpine:1.1, dead:.7, palm:.8, cactus:1.3, bush:0, rock:1.7, tires:1.4, cone:.5, barrier:1.6, hay:1.4, flag:.4, lamp:.5, billboard:1.8, tent:2.8, stand:7, house:3.8, ramp:0 };
+  const COLLIDE = { pine:1.1, oak:1.1, birch:.8, autumn:1.1, sakura:1.1, snowpine:1.1, dead:.7, palm:.8, cactus:1.3, bush:0, rock:1.7, tires:1.4, cone:.5, barrier:1.6, hay:1.4, flag:.4, lamp:.5, billboard:1.8, tent:2.8, stand:7, house:3.8, ramp:0, skyscraper:6.5, office:9, apartment:7, shop:6, garage:9, tower:3, crane:1.5, container:3, arch:0, fence:0, fountain:3.4, windmill:1.2, neon:0 };
 
   // Много одинаковых объектов одним вызовом отрисовки
   function instances(group, type, list) {
     if (!list.length) return null;
     const mesh = new THREE.InstancedMesh(geometry(type), material(), list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0,1,0);
     list.forEach((o,i) => { q.setFromAxisAngle(up, o.rot||0); const s = o.scale||1; m.compose(new THREE.Vector3(o.x,o.y,o.z), q, new THREE.Vector3(s,s,s)); mesh.setMatrixAt(i,m); });
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; group.add(mesh); return mesh;
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; group.add(mesh);
+    const lights = mesh.geometry.userData.glow;
+    if (lights) {
+      const w = new THREE.InstancedMesh(lights, glowMat || (glowMat = new THREE.MeshBasicMaterial({ vertexColors:true })), list.length);
+      w.instanceMatrix = mesh.instanceMatrix; w.frustumCulled = false; group.add(w);
+    }
+    return mesh;
   }
 
   // Горы: хребты с гребнями, скалами и снежными шапками
@@ -182,6 +247,77 @@ window.ApexScenery = (() => {
     group.add(mesh); return mesh;
   }
 
+  // Городской горизонт вместо гор
+  function city(group, cx, cz, radius, seed=1) {
+    const rnd = random(seed), lists = { skyscraper:[], office:[], apartment:[] };
+    for (let ring=0; ring<3; ring++) {
+      const n = 46 + ring*14;
+      for (let i=0;i<n;i++) {
+        const a = i/n*Math.PI*2 + rnd()*.08, d = radius - 60 + ring*60 + rnd()*35;
+        const type = ring===0 ? (rnd()<.5?'office':'apartment') : rnd()<.75 ? 'skyscraper' : 'office';
+        lists[type].push({ x:cx+Math.cos(a)*d, y:-2, z:cz+Math.sin(a)*d, rot:-a-Math.PI/2, scale:1 + rnd()*.6 + ring*.45 });
+      }
+    }
+    for (const [type,list] of Object.entries(lists)) instances(group, type, list);
+  }
+
+  // Клин трамплина: низкий край сзади (-z), высокий спереди
+  function wedge(group, x, y, z, yaw, w, length, rise) {
+    const hw = w/2, hl = length/2;
+    const v = [-hw,0,-hl, hw,0,-hl, -hw,0,hl, hw,0,hl, -hw,rise,hl, hw,rise,hl];
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v,3));
+    g.setIndex([2,4,3,3,4,5, 0,2,4, 1,5,3, 0,4,1, 1,4,5]);
+    const body = new THREE.Mesh(g.toNonIndexed(), new THREE.MeshStandardMaterial({ color:0xf97316, roughness:.7, side:THREE.DoubleSide }));
+    body.geometry.computeVertexNormals(); body.position.set(x,y,z); body.rotation.y = yaw; body.castShadow = true; group.add(body);
+    for (let i=0;i<3;i++) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(w*.92, .05, .5), new THREE.MeshBasicMaterial({ color:0xffffff }));
+      const u = .2 + i*.28; stripe.position.set(0, rise*u+.06, -hl + length*u); stripe.rotation.x = -Math.atan2(rise,length); body.add(stripe);
+    }
+  }
+  function flat(group, x, y, z, yaw, w, l, draw) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; draw(cv.getContext('2d'));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w,l), new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(cv), transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2 }));
+    m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI/2, yaw+Math.PI, 0); m.position.set(x,y+.14,z); m.renderOrder = 2; group.add(m);
+  }
+  const hazard = (g, y, h) => { for (let i=-1;i<9;i++) { g.fillStyle = i%2 ? '#111' : '#facc15'; g.beginPath(); g.moveTo(i*36,y); g.lineTo(i*36+36,y); g.lineTo(i*36+18,y+h); g.lineTo(i*36-18,y+h); g.fill(); } };
+
+  // Расставляет предметы на дороге. at(t) -> {p, tan, right}. Возвращает всё, что влияет на езду
+  function roadProps(group, props, width, length, at) {
+    const out = { colliders:[], ramps:[], pits:[], zones:[] }, solid = {};
+    for (const o of props || []) {
+      const sm = at(o.t), yaw = Math.atan2(sm.tan.x, sm.tan.z), off = Math.max(-width/2, Math.min(width/2, o.offset || 0));
+      const x = sm.p.x + sm.right.x*off, y = sm.p.y, z = sm.p.z + sm.right.z*off;
+      if (COLLIDE[o.type] && o.type !== 'ramp') {
+        (solid[o.type] = solid[o.type] || []).push({ x, y, z, rot:yaw, scale:1 });
+        out.colliders.push({ x, z, r:COLLIDE[o.type] });
+      } else if (o.type === 'ramp') {
+        wedge(group, x,y,z, yaw, 6, 8, 1.6); out.ramps.push({ x, y, z, yaw, halfW:3, halfL:4, rise:1.6, length:8 });
+      } else if (o.type === 'gap') {
+        const w = width + .6, cx = sm.p.x, cz = sm.p.z, fx = Math.sin(yaw), fz = Math.cos(yaw);
+        wedge(group, cx,y,cz, yaw, w, 9, 2); out.ramps.push({ x:cx, y, z:cz, yaw, halfW:w/2, halfL:4.5, rise:2, length:9 });
+        const px = cx + fx*10.5, pz = cz + fz*10.5;
+        flat(group, px, y, pz, yaw, w, 12, g => { const grd = g.createRadialGradient(128,128,10,128,128,170); grd.addColorStop(0,'#000'); grd.addColorStop(1,'#2a1206');
+          g.fillStyle = grd; g.fillRect(0,0,256,256); hazard(g,0,20); hazard(g,236,20); });
+        out.pits.push({ x:px, z:pz, yaw, halfW:w/2+1, halfL:6, minSpeed:13, t:o.t });
+      } else if (o.type === 'boost') {
+        flat(group, x,y,z, yaw, 5, 8, g => { g.fillStyle = 'rgba(8,145,178,.75)'; g.fillRect(0,0,256,256); g.fillStyle = '#a5f3fc';
+          for (const v of [20,100,180]) { g.beginPath(); g.moveTo(30,v+55); g.lineTo(128,v); g.lineTo(226,v+55); g.lineTo(226,v+75); g.lineTo(128,v+22); g.lineTo(30,v+75); g.fill(); } });
+        out.zones.push({ kind:'boost', x, z, yaw, halfW:2.5, halfL:4 });
+      } else if (o.type === 'oil') {
+        flat(group, x,y,z, yaw, 6, 6, g => { g.fillStyle = 'rgba(5,5,10,.9)'; for (const [a,b,r] of [[128,128,90],[80,100,50],[180,160,55],[150,70,38],[90,185,34]]) { g.beginPath(); g.arc(a,b,r,0,7); g.fill(); }
+          g.fillStyle = 'rgba(120,140,255,.35)'; g.beginPath(); g.ellipse(110,105,40,18,-.5,0,7); g.fill(); });
+        out.zones.push({ kind:'oil', x, z, yaw, halfW:2.6, halfL:2.6 });
+      } else if (o.type === 'bump') {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(width, .22, .8), new THREE.MeshStandardMaterial({ color:0x1f2937 })); m.position.set(sm.p.x, y+.1, sm.p.z); m.rotation.y = yaw; group.add(m);
+        flat(group, sm.p.x, y+.1, sm.p.z, yaw, width, .8, g => hazard(g,0,256));
+        out.zones.push({ kind:'bump', x:sm.p.x, z:sm.p.z, yaw, halfW:width/2, halfL:.7 });
+      }
+    }
+    for (const [type,list] of Object.entries(solid)) instances(group, type, list);
+    return out;
+  }
+  const inside = (zone, x, z) => { const dx = x-zone.x, dz = z-zone.z, c = Math.cos(zone.yaw), s = Math.sin(zone.yaw); return Math.abs(dx*c - dz*s) <= zone.halfW && Math.abs(dx*s + dz*c) <= zone.halfL; };
+
   const textures = {};
   function roadTexture(type) {
     if (textures[type]) return textures[type];
@@ -196,5 +332,5 @@ window.ApexScenery = (() => {
     return (textures[type] = t);
   }
 
-  return { THEMES, ROADS, DECOR, COLLIDE, random, geometry, material, instances, mountains, roadTexture };
+  return { THEMES, ROADS, DECOR, CATEGORIES, ROAD_PROPS, COLLIDE, random, geometry, material, instances, mountains, city, roadProps, inside, roadTexture };
 })();

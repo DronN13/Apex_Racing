@@ -85,6 +85,7 @@ window.ApexAI = (() => {
       const things = [];
       for (const other of [player, ...cars]) if (other && other !== ai && other.pos) things.push({ x:other.pos.x, z:other.pos.z, r:1.25, speed:other.speed || 0, car:true });
       for (const c of track.colliders) if ((c.x-ai.pos.x)**2 + (c.z-ai.pos.z)**2 < reach * reach) things.push({ x:c.x, z:c.z, r:c.r, speed:0 });
+      for (const z of track.zones || []) if (z.kind === 'oil' && (z.x-ai.pos.x)**2 + (z.z-ai.pos.z)**2 < reach * reach) things.push({ x:z.x, z:z.z, r:2, speed:99 });
       for (const t of things) {
         const dx = t.x - ai.pos.x, dz = t.z - ai.pos.z, ahead = dx * fx + dz * fz;
         if (ahead < .5 || ahead > reach || ahead >= nearest) continue;
@@ -118,8 +119,10 @@ window.ApexAI = (() => {
       const input = { throttle: v < goal ? clamp((goal - v) / 3 + .25, 0, 1) : 0, brake: v > goal + 1 ? clamp((v - goal) / 6, .1, 1) * (1 - .45 * Math.abs(steer)) : 0, steer, handbrake:false, boost:false };
 
       const slope = sm.tan.y * (fx * sm.tan.x + fz * sm.tan.z);
+      const zone = ai.airborne ? null : (track.zones || []).find(z => { const p = local(z, ai.pos.x, ai.pos.z); return Math.abs(p.x) <= z.halfW && Math.abs(p.z) <= z.halfL; });
+      if (zone?.kind === 'boost' && phys.vx > 3 && phys.vx < top * 1.25) phys.vx += 16 * dt;
       ApexPhysics.advance(phys, { mass: stats.mass + 80, power: stats.hp * 745.7 * level.power, topMs: top, mu: stats.grip * 1.03,
-        drive:'AWD', clA:.6, cdA:.7, wheelBase }, input, { grip, slope, onGround: !ai.airborne }, dt);
+        drive:'AWD', clA:.6, cdA:.7, wheelBase }, input, { grip: grip * (zone?.kind === 'oil' ? .4 : 1), slope, onGround: !ai.airborne }, dt);
       ai.yaw += phys.dyaw;
       const nx = Math.sin(ai.yaw), nz = Math.cos(ai.yaw);
       ai.vel.set(nx * phys.vx + nz * phys.vy, 0, nz * phys.vx - nx * phys.vy);
@@ -145,7 +148,7 @@ window.ApexAI = (() => {
       let ground = sm.p.y, slopePitch = 0;
       for (const r of track.jumpRamps || []) {
         const p = local(r, ai.pos.x, ai.pos.z);
-        if (Math.abs(p.x) <= r.halfW && Math.abs(p.z) <= r.halfL) { const y = sm.p.y + (p.z + r.halfL) * r.rise / r.length; if (y >= ground) { ground = y; slopePitch = -Math.atan(r.rise / r.length); ai.onRamp = r; } }
+        if (Math.abs(p.x) <= r.halfW && Math.abs(p.z) <= r.halfL) { const y = (r.y ?? sm.p.y) + (p.z + r.halfL) * r.rise / r.length; if (y >= ground && y - ai.pos.y < .9) { ground = y; slopePitch = -Math.atan(r.rise / r.length); ai.onRamp = r; } }
       }
       const lift = ai.jumpVelocity || 0;
       if (ai.onRamp && ground === sm.p.y) { ai.jumpVelocity = Math.max(0, phys.vx) * ai.onRamp.rise / ai.onRamp.length; ai.onRamp = null; }

@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>Apex Racing</title>
 <link rel="icon" href="./apex_racing_icon.ico?v=20270102-2" sizes="16x16 32x32 48x48 64x64 128x128 256x256" />
 <link rel="shortcut icon" href="./apex_racing_icon.ico?v=20270102-2" />
@@ -70,10 +70,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
-<script src="car-models.js?v=20270102.34"></script>
-<script src="scenery.js?v=20270102.1"></script>
-<script src="physics.js?v=20270102.35"></script>
-<script src="ai.js?v=20270102.35"></script>
+<script src="car-models.js?v=20270103.1"></script>
+<script src="scenery.js?v=20270103.1"></script>
+<script src="physics.js?v=20270103.1"></script>
+<script src="ai.js?v=20270103.1"></script>
 <style>
   :root {
     --accent: #ef4444;
@@ -803,12 +803,12 @@ const TRACKS = [
   { id:'desert_run', name:'Dubai Desert Run', country:'ОАЭ', desc:'Быстрая пустынная трасса с длинными прямыми, песчаными дюнами и резкими связками.', roadWidth:18, lengthLabel:'4.2 км', skyColor:0xf0b56b, fogColor:0xe9c18b, groundColor:0x9a7547, treeDensity:0.02, points:[[0,0,-260],[170,1,-250],[280,2,-160],[300,0,-20],[245,1,130],[120,3,250],[-30,2,280],[-190,0,220],[-285,1,100],[-300,2,-70],[-210,1,-210],[-80,0,-270]] },
   { id:'alpine_ridge', name:'Alpine Ridge', country:'Швейцария', desc:'Горный серпантин с высотными перепадами, каменными склонами и панорамными виражами.', roadWidth:15, lengthLabel:'3.7 км', skyColor:0x8db9e8, fogColor:0xb2c9df, groundColor:0x526b48, treeDensity:0.55, points:[[0,0,-260],[120,12,-220],[215,28,-140],[245,40,-35],[190,48,70],[90,38,155],[-10,22,240],[-125,8,255],[-220,18,175],[-260,32,60],[-215,25,-65],[-130,8,-190]] },
   { id:'test_park', name:'Apex Test Park', country:'Тестовая площадка', desc:'Большая свободная испытательная арена с рампами и кольцами.', roadWidth:320, lengthLabel:'Свободная арена', skyColor:0x7da6c9, fogColor:0x9fb8cc, groundColor:0x53634a, treeDensity:0, points:[[-150,0,-150],[150,0,-150],[150,0,150],[-150,0,150]] }
- ,{ id:'autumn_forest', local:true, theme:'autumn', road:'asphalt', name:'Autumn Forest', country:'Канада', desc:'Извилистая дорога среди осенних клёнов.', roadWidth:15, lengthLabel:'1.6 км', skyColor:0x93b4d1, fogColor:0xc9b79c, groundColor:0x7a6a32, treeDensity:1.4, points:[[0,0,-200],[130,1,-180],[190,4,-80],[120,6,-10],[200,8,80],[130,6,180],[0,3,150],[-90,2,210],[-190,1,130],[-150,0,20],[-210,1,-90],[-110,0,-190]] }
- ,{ id:'winter_pass', local:true, theme:'winter', road:'snow', name:'Winter Pass', country:'Норвегия', desc:'Снежный перевал. Скользко!', roadWidth:17, lengthLabel:'1.7 км', skyColor:0xa9c4dd, fogColor:0xcfdcea, groundColor:0xdfe8ef, treeDensity:0.9, points:[[0,0,-220],[150,6,-190],[220,14,-70],[170,20,50],[210,16,160],[90,10,220],[-60,6,180],[-200,8,190],[-240,12,40],[-160,8,-40],[-210,3,-160],[-100,0,-220]] }
- ,{ id:'sakura_hills', local:true, theme:'sakura', road:'asphalt', name:'Sakura Hills', country:'Япония', desc:'Холмы в цвету и плавные виражи.', roadWidth:14, lengthLabel:'1.5 км', skyColor:0x9fc6ee, fogColor:0xe8d4e2, groundColor:0x5c8a45, treeDensity:1.2, points:[[0,0,-170],[110,2,-190],[180,7,-100],[110,10,-40],[40,8,20],[150,5,90],[100,2,180],[-40,4,160],[-80,8,60],[-180,6,90],[-200,2,-40],[-120,0,-140]] }
- ,{ id:'red_canyon', local:true, theme:'desert', road:'dirt', name:'Red Canyon Rally', country:'США', desc:'Грунтовое ралли по красному каньону.', roadWidth:16, lengthLabel:'1.8 км', skyColor:0xf0b56b, fogColor:0xe9c18b, groundColor:0xa9703f, treeDensity:0.35, points:[[0,0,-240],[120,3,-200],[100,6,-110],[230,8,-60],[250,4,80],[130,2,100],[140,6,220],[0,9,250],[-80,5,160],[-220,3,180],[-260,0,20],[-170,2,-60],[-230,1,-180],[-110,0,-250]] }
- ,{ id:'sunset_coast', local:true, theme:'coast', road:'asphalt', name:'Sunset Coast', country:'Италия', desc:'Быстрое побережье с пальмами на закате.', roadWidth:18, lengthLabel:'1.9 км', skyColor:0xf29e76, fogColor:0xeec0a6, groundColor:0x8f9a4e, treeDensity:0.5, points:[[0,0,-210],[180,0,-220],[290,2,-120],[270,3,30],[170,2,90],[60,1,80],[-40,3,160],[-170,4,190],[-280,2,90],[-270,0,-80],[-170,0,-190]] }
- ,{ id:'neon_drift', local:true, theme:'night', road:'neon', name:'Neon Drift', country:'Гонконг', desc:'Ночная техничная трасса с неоновой разметкой.', roadWidth:16, lengthLabel:'1.4 км', skyColor:0x111827, fogColor:0x334155, groundColor:0x202b38, treeDensity:0.15, points:[[0,0,-160],[140,0,-150],[150,0,-40],[60,0,-30],[70,0,60],[170,0,90],[140,0,180],[0,0,160],[-40,0,60],[-140,0,120],[-190,0,0],[-120,0,-130]] }
+ ,{ id:'autumn_forest', theme:'autumn', road:'asphalt', name:'Autumn Forest', country:'Канада', desc:'Извилистая дорога среди осенних клёнов.', roadWidth:15, lengthLabel:'1.6 км', skyColor:0x93b4d1, fogColor:0xc9b79c, groundColor:0x7a6a32, treeDensity:1.4, points:[[0,0,-200],[130,1,-180],[190,4,-80],[120,6,-10],[200,8,80],[130,6,180],[0,3,150],[-90,2,210],[-190,1,130],[-150,0,20],[-210,1,-90],[-110,0,-190]] }
+ ,{ id:'winter_pass', theme:'winter', road:'snow', name:'Winter Pass', country:'Норвегия', desc:'Снежный перевал. Скользко!', roadWidth:17, lengthLabel:'1.7 км', skyColor:0xa9c4dd, fogColor:0xcfdcea, groundColor:0xdfe8ef, treeDensity:0.9, points:[[0,0,-220],[150,6,-190],[220,14,-70],[170,20,50],[210,16,160],[90,10,220],[-60,6,180],[-200,8,190],[-240,12,40],[-160,8,-40],[-210,3,-160],[-100,0,-220]] }
+ ,{ id:'sakura_hills', theme:'sakura', road:'asphalt', name:'Sakura Hills', country:'Япония', desc:'Холмы в цвету и плавные виражи.', roadWidth:14, lengthLabel:'1.5 км', skyColor:0x9fc6ee, fogColor:0xe8d4e2, groundColor:0x5c8a45, treeDensity:1.2, points:[[0,0,-170],[110,2,-190],[180,7,-100],[110,10,-40],[40,8,20],[150,5,90],[100,2,180],[-40,4,160],[-80,8,60],[-180,6,90],[-200,2,-40],[-120,0,-140]] }
+ ,{ id:'red_canyon', theme:'desert', road:'dirt', name:'Red Canyon Rally', country:'США', desc:'Грунтовое ралли по красному каньону.', roadWidth:16, lengthLabel:'1.8 км', skyColor:0xf0b56b, fogColor:0xe9c18b, groundColor:0xa9703f, treeDensity:0.35, points:[[0,0,-240],[120,3,-200],[100,6,-110],[230,8,-60],[250,4,80],[130,2,100],[140,6,220],[0,9,250],[-80,5,160],[-220,3,180],[-260,0,20],[-170,2,-60],[-230,1,-180],[-110,0,-250]] }
+ ,{ id:'sunset_coast', theme:'coast', road:'asphalt', name:'Sunset Coast', country:'Италия', desc:'Быстрое побережье с пальмами на закате.', roadWidth:18, lengthLabel:'1.9 км', skyColor:0xf29e76, fogColor:0xeec0a6, groundColor:0x8f9a4e, treeDensity:0.5, points:[[0,0,-210],[180,0,-220],[290,2,-120],[270,3,30],[170,2,90],[60,1,80],[-40,3,160],[-170,4,190],[-280,2,90],[-270,0,-80],[-170,0,-190]] }
+ ,{ id:'neon_drift', theme:'night', road:'neon', horizon:'city', name:'Neon Drift', country:'Гонконг', desc:'Ночная техничная трасса с неоновой разметкой.', roadWidth:16, lengthLabel:'1.4 км', skyColor:0x111827, fogColor:0x334155, groundColor:0x202b38, treeDensity:0.15, points:[[0,0,-160],[140,0,-150],[150,0,-40],[60,0,-30],[70,0,60],[170,0,90],[140,0,180],[0,0,160],[-40,0,60],[-140,0,120],[-190,0,0],[-120,0,-130]] }
 ]; 
 
 const DEFAULT_SAVE = {
@@ -1381,9 +1381,12 @@ function buildTrack(trackDef, target = worldGroup) {
   ground.receiveShadow=true;ground.userData.practiceGround=true;
   target.add(ground);
 
-  if (!trackDef.noMountains && trackDef.id !== 'test_park') {
+  const horizon = trackDef.horizon || (trackDef.noMountains ? 'none' : 'mountains');
+  if (horizon !== 'none' && trackDef.id !== 'test_park') {
     const box = new THREE.Box3().setFromPoints(denseSamples), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-    S.mountains(target, themeId, c.x, c.z, Math.max(size.x, size.z) * 0.5 + 240, Math.floor(rnd() * 1e6));
+    const radius = Math.max(size.x, size.z) * 0.5 + 240;
+    if (horizon === 'city') S.city(target, c.x, c.z, radius, Math.floor(rnd() * 1e6));
+    else S.mountains(target, themeId, c.x, c.z, radius, Math.floor(rnd() * 1e6));
   }
   const roadVerts = [], roadUvs = [], roadIdx = [];
   const slabLeftVerts=[],slabRightVerts=[],slabIdx=[];
@@ -1612,11 +1615,22 @@ function buildTrack(trackDef, target = worldGroup) {
   }
   const jumpPads=[];
   const jumpRamps=[];
+  const road2 = S.roadProps(target, trackDef.props, width, length, t => { const u = ((t - startT) % 1 + 1) % 1; return { p:curve.getPointAt(u), tan:curve.getTangentAt(u).normalize(), right:samples[Math.round(u*segs) % segs].right }; });
+  colliders.push(...road2.colliders); jumpRamps.push(...road2.ramps);
   const structures=[];
+  // Городские трассы: дома вдоль дороги
+  if (horizon === 'city' && !trackDef.custom) {
+    const gap = Math.max(6, Math.round(34 * segs / length));
+    for (let i = 10; i < segs - 10; i += gap) for (const s of [-1, 1]) {
+      const sm = samples[i], type = ['office','apartment','shop','skyscraper','neon'][Math.floor(rnd() * 5)];
+      const dist = width * 0.5 + (type === 'neon' ? 7 : 19), x = sm.p.x + sm.right.x * s * dist, z = sm.p.z + sm.right.z * s * dist;
+      if (clearOfRoad(x, z, type === 'neon' ? 4 : 11)) put(type, x, z, Math.atan2(sm.p.x - x, sm.p.z - z), 1);
+    }
+  }
   for (const o of trackDef.decorations || []) {
     const y = clearOfRoad(o.x, o.z, 0.5) ? getTerrainY(o.x, o.z) - 0.1 : samples.reduce((b, q) => ((q.p.x-o.x)**2 + (q.p.z-o.z)**2 < b.d ? { d:(q.p.x-o.x)**2 + (q.p.z-o.z)**2, y:q.p.y } : b), { d:Infinity, y:0 }).y;
     put(o.type, o.x, o.z, o.rot, o.scale, y);
-    if (o.type === 'ramp') jumpRamps.push({ x:o.x, z:o.z, r:5 * o.scale, power:0.48 });
+    if (o.type === 'ramp') jumpRamps.push({ x:o.x, y:y, z:o.z, yaw:o.rot, halfW:4.5*o.scale, halfL:4.4*o.scale, rise:1.8*o.scale, length:8.8*o.scale });
   }
   for (const [type, list] of Object.entries(byType)) S.instances(target, type, list);
   if(trackDef.id==='test_park'){
@@ -1742,7 +1756,7 @@ function buildTrack(trackDef, target = worldGroup) {
   if(trackDef.id==='test_park'){
     target.children.forEach(obj=>{obj.visible=(obj===ground)||obj.userData.practiceGround===true||obj.userData.practiceStructure===true;});
   }
-  activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, jumpPads, jumpRamps, driveTubes, structures, length, grip: road.grip, groundY: getTerrainY };
+  activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, jumpPads, jumpRamps, pits:road2.pits, zones:road2.zones, driveTubes, structures, length, grip: road.grip, groundY: getTerrainY };
   return activeTrack;
 }
 
@@ -1834,7 +1848,7 @@ function resetPlayerToTrack() {
 const ApexControls = (() => {
   const defaults={accelerate:'KeyW',brake:'KeyS',left:'KeyA',right:'KeyD',handbrake:'Space',nitro:'ShiftLeft',camera:'KeyC',reset:'KeyR',hud:'KeyH',emotes:'KeyI'};
   let binds={...defaults},mobileMode='stick',gyroSteer=0,gyroEnabled=false;
-  const touch={steer:0,throttle:0,brake:0};
+  const touch={steer:0,throttle:0,brake:0,nitro:0,handbrake:0};
   try{binds={...defaults,...JSON.parse(localStorage.getItem('apex_keybinds')||'{}')};mobileMode=localStorage.getItem('apex_mobile_mode')||'stick';}catch(_){}
   const names={accelerate:'Газ',brake:'Тормоз',left:'Поворот влево',right:'Поворот вправо',handbrake:'Ручник',nitro:'Нитро',camera:'Камера',reset:'Возврат на трассу',hud:'HUD',emotes:'Эмоции'};
   const label=code=>({Space:'SPACE',ShiftLeft:'ЛЕВЫЙ SHIFT',ShiftRight:'ПРАВЫЙ SHIFT',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',ControlLeft:'CTRL',AltLeft:'ALT'}[code]||String(code||'').replace(/^Key/,'').replace(/^Digit/,''));
@@ -1868,8 +1882,8 @@ const ApexControls = (() => {
     let el=document.getElementById('apex-touch-controls');
     if(!mobile){if(el)el.style.display='none';return;}
     if(!el){
-      el=document.createElement('div');el.id='apex-touch-controls';el.style.cssText='position:fixed;inset:auto 0 14px 0;z-index:80;display:none;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none;touch-action:none';
-      el.innerHTML='<div id="apex-stick" style="width:116px;height:116px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4);position:relative;pointer-events:auto;touch-action:none"><div id="apex-stick-knob" style="position:absolute;width:48px;height:48px;left:32px;top:32px;border-radius:50%;background:rgba(249,115,22,.8);border:2px solid white"></div></div><div style="display:flex;gap:12px;pointer-events:auto"><button id="apex-touch-brake" style="width:72px;height:82px;border-radius:18px;background:rgba(239,68,68,.72);color:white;border:2px solid rgba(255,255,255,.7);font-weight:900">ТОРМОЗ</button><button id="apex-touch-gas" style="width:82px;height:100px;border-radius:18px;background:rgba(34,197,94,.72);color:white;border:2px solid rgba(255,255,255,.7);font-weight:900">ГАЗ</button></div>';
+      el=document.createElement('div');el.id='apex-touch-controls';
+      el.innerHTML='<div id="apex-stick"><div id="apex-stick-knob"></div></div><div class="apex-pedals"><button id="apex-touch-brake">ТОРМОЗ</button><button id="apex-touch-gas">ГАЗ</button></div><div class="apex-extra"><button id="apex-touch-nitro">НИТРО</button><button id="apex-touch-drift">РУЧНИК</button></div><div class="apex-tools"><button id="apex-touch-pause">⏸</button><button id="apex-touch-camera">🎥</button><button id="apex-touch-reset">↺</button></div>';
       document.body.append(el);
       const pad=el.querySelector('#apex-stick'),knob=el.querySelector('#apex-stick-knob');
       const move=e=>{const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,dx=Math.max(-42,Math.min(42,e.clientX-cx));touch.steer=dx/42;knob.style.transform='translateX('+dx+'px)';};
@@ -1877,13 +1891,19 @@ const ApexControls = (() => {
       pad.addEventListener('pointermove',e=>{if(e.buttons)move(e);});
       const reset=()=>{touch.steer=0;knob.style.transform='translateX(0px)';};
       pad.addEventListener('pointerup',reset);pad.addEventListener('pointercancel',reset);
-      const actions=el.children[1];
+      const actions=el.querySelector('.apex-tools');
       const isAdminTouch=window.ApexSessionData?.verified===true&&['admin','owner'].includes(window.ApexSessionData.role);
       const existingAdminTouch=el.querySelector('#apex-touch-admin');if(existingAdminTouch)existingAdminTouch.style.display=isAdminTouch?'':'none';
       if(isAdminTouch&&!existingAdminTouch){
-        const adminBtn=document.createElement('button');adminBtn.id='apex-touch-admin';adminBtn.textContent='U · ADMIN';adminBtn.style.cssText='height:42px;padding:0 10px;border-radius:12px;background:rgba(234,179,8,.8);color:#111827;border:2px solid white;font-weight:900;';adminBtn.onclick=()=>ApexFeatures.openAdmin();actions.append(adminBtn);
+        const adminBtn=document.createElement('button');adminBtn.id='apex-touch-admin';adminBtn.textContent='U · ADMIN';adminBtn.onclick=()=>ApexFeatures.openAdmin();actions.append(adminBtn);
       }
       const gas=el.querySelector('#apex-touch-gas'),brake=el.querySelector('#apex-touch-brake');
+      for(const [id,key] of [['#apex-touch-nitro','nitro'],['#apex-touch-drift','handbrake']]){const b=el.querySelector(id);b.addEventListener('pointerdown',e=>{b.setPointerCapture(e.pointerId);touch[key]=1;});['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,()=>touch[key]=0));}
+      const tap=code=>{window.dispatchEvent(new KeyboardEvent('keydown',{code,key:code,bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code,key:code,bubbles:true}));};
+      el.querySelector('#apex-touch-pause').onclick=()=>tap('Escape');
+      el.querySelector('#apex-touch-camera').onclick=()=>tap(binds.camera);
+      el.querySelector('#apex-touch-reset').onclick=()=>tap(binds.reset);
+      el.addEventListener('contextmenu',e=>e.preventDefault());
       gas.addEventListener('pointerdown',e=>{gas.setPointerCapture(e.pointerId);touch.throttle=1;});['pointerup','pointercancel','lostpointercapture'].forEach(t=>gas.addEventListener(t,()=>touch.throttle=0));
       brake.addEventListener('pointerdown',e=>{brake.setPointerCapture(e.pointerId);touch.brake=1;});['pointerup','pointercancel','lostpointercapture'].forEach(t=>brake.addEventListener(t,()=>touch.brake=0));
     }
@@ -1894,6 +1914,25 @@ const ApexControls = (() => {
   }
   return {defaults,names,touch,render,capture,setBinding,isDown,matches,setMobileMode,enableGyro,ensureTouchUI,get mobileMode(){return mobileMode;}};
 })();
+function onZone(kind) {
+  return !playerCar.airborne && !!activeTrack.zones?.some(z => z.kind === kind && ApexScenery.inside(z, playerCar.pos.x, playerCar.pos.z));
+}
+// Не перелетел яму: назад на последнюю контрольную точку, но не ближе разбега
+function checkPits() {
+  if (playerCar.airborne) return;
+  const pit = activeTrack.pits?.find(p => ApexScenery.inside(p, playerCar.pos.x, playerCar.pos.z));
+  if (!pit) return;
+  const s = activeTrack.samples, n = s.length, at = findClosestSample(new THREE.Vector3(pit.x, 0, pit.z)).idx;
+  const runUp = Math.round(60 / (activeTrack.length / n));
+  let back = at - runUp;
+  const passed = (activeTrack.checkpoints || []).map(c => Math.round(c.t * (n - 1))).filter(i => i < back);
+  if (passed.length && at - Math.max(...passed) < runUp * 3) back = Math.max(...passed);
+  const b = s[((back % n) + n) % n];
+  playerCar.pos.copy(b.p); playerCar.pos.y += 0.1; playerCar.yaw = Math.atan2(b.tan.x, b.tan.z);
+  playerCar.vel.set(0,0,0); playerCar.speed = 0; playerCar.phys = null; playerCar.lastT = b.t;
+  playerCar.pitch = 0; playerCar.roll = 0; playerCar.jumpVelocity = 0; playerCar.airRollRate = 0; playerCar.airPitchRate = 0; playerCar.wasAirborne = false;
+  toast('Не долетели! Возврат на контрольную точку');
+}
 function updatePlayerPhysics(dt) {
   if (!playerCar || !activeTrack) return;
   const st = getCarStats();
@@ -1902,8 +1941,8 @@ function updatePlayerPhysics(dt) {
   const brake    = (ApexControls.isDown('brake') || ApexControls.touch.brake) ? 1 : 0;
   const left     = (ApexControls.isDown('left') ? 1 : 0) + Math.max(0,-ApexControls.touch.steer);
   const right    = (ApexControls.isDown('right') ? 1 : 0) + Math.max(0,ApexControls.touch.steer);
-  const handbrake = ApexControls.isDown('handbrake') ? 1 : 0;
-  const boostKey  = ApexControls.isDown('nitro') ? 1 : 0;
+  const handbrake = (ApexControls.isDown('handbrake') || ApexControls.touch.handbrake) ? 1 : 0;
+  const boostKey  = (ApexControls.isDown('nitro') || ApexControls.touch.nitro) ? 1 : 0;
   playerCar.isBoosting = !!(boostKey && throttle && playerCar.boost > 0.02);
   if (playerCar.isBoosting) playerCar.boost = Math.max(0, playerCar.boost - dt * 0.28);
   else playerCar.boost = Math.min(1, playerCar.boost + dt * 0.09);
@@ -1920,7 +1959,9 @@ function updatePlayerPhysics(dt) {
   let slope = before.tan.y * (fwd.x * before.tan.x + fwd.z * before.tan.z);
   if (playerCar.onRamp) slope = Math.sin(Math.atan2(playerCar.onRamp.rise, playerCar.onRamp.length)) * (fwd.x * Math.sin(playerCar.onRamp.yaw) + fwd.z * Math.cos(playerCar.onRamp.yaw));
   ApexPhysics.advance(phys, spec, { throttle, brake, steer: THREE.MathUtils.clamp(left - right, -1, 1), handbrake, boost: playerCar.isBoosting },
-    { grip: (activeTrack.grip || 1) * rainMul, slope, onGround: !playerCar.airborne }, dt);
+    { grip: (activeTrack.grip || 1) * rainMul * (onZone('oil') ? 0.4 : 1), slope, onGround: !playerCar.airborne }, dt);
+  if (onZone('boost') && phys.vx > 3 && phys.vx < st.topSpeed / 3.6 * 1.25) phys.vx += 16 * dt;
+  if (onZone('bump') && phys.vx > 9 && playerCar.jumpCooldown <= 0) { playerCar.jumpVelocity = Math.min(3.2, phys.vx * 0.09); playerCar.jumpCooldown = 0.5; }
   playerCar.yaw += phys.dyaw;
   playerCar.steer = phys.delta || 0;
   let fwdSpeed = phys.vx, latSpeed = phys.vy;
@@ -1949,8 +1990,8 @@ function updatePlayerPhysics(dt) {
       const localX=dx*Math.cos(ramp.yaw)-dz*Math.sin(ramp.yaw);
       const localZ=dx*Math.sin(ramp.yaw)+dz*Math.cos(ramp.yaw);
       if(Math.abs(localX)<=ramp.halfW && localZ>=-ramp.halfL && localZ<=ramp.halfL){
-        const rampY=-.5+(localZ+ramp.halfL)*(ramp.rise/(ramp.length));
-        if(rampY>=groundY-.05){groundY=rampY;onPhysicalRamp=true;playerCar.onRamp=ramp;}
+        const rampY=(ramp.y??-.5)+(localZ+ramp.halfL)*(ramp.rise/(ramp.length));
+        if(rampY>=groundY-.05&&rampY-playerCar.pos.y<.9){groundY=rampY;onPhysicalRamp=true;playerCar.onRamp=ramp;}
       }else if(Math.abs(localX)<=ramp.halfW+1.5 && localZ>ramp.halfL && localZ<ramp.halfL+2.2){
         rampExitSpeed=Math.max(rampExitSpeed,Math.max(0,fwdSpeed));exitSlope=ramp.rise/ramp.length;
       }
@@ -2013,6 +2054,7 @@ function updatePlayerPhysics(dt) {
       }
     }
   }
+  checkPits();
   for (const col of activeTrack.colliders) {
     const dx = playerCar.pos.x - col.x, dz = playerCar.pos.z - col.z;
     const minDist = col.r + 1.25;
@@ -2152,7 +2194,7 @@ function updatePlayerPhysics(dt) {
       }
       const finalLap = currentLap >= raceCfg.laps;
       if (window.ApexTestMode?.active || activeTrack.def.local) {
-        if (finalLap) finishRace({ accepted: false, unranked: true, error: activeTrack.def.local ? 'Монеты начисляются только на шести основных трассах.' : 'В локальном тестовом режиме результаты и награды не сохраняются.' });
+        if (finalLap) finishRace({ accepted: false, unranked: true, error: activeTrack.def.local ? 'За свои карты из редактора монеты не начисляются.' : 'В локальном тестовом режиме результаты и награды не сохраняются.' });
         else { currentLap++; lapTimer = 0; toast(`КРУГ ${currentLap} / ${raceCfg.laps}`); }
       } else {
         ApexRace.completeLap().then(serverResult => {
@@ -2403,7 +2445,7 @@ function animate(now) {
   // В главном меню вращается именно выбранный автомобиль на центральном пьедестале.
   if (Mode === 'menu' && playerCar?.mesh?.root) playerCar.mesh.root.rotation.y += dt * 0.55;
   updateCamera(dt);
-  if(playerCar?.nameTag)playerCar.nameTag.visible=Mode==='racing'&&!!(Multiplayer.room||window.ApexTestMode?.active);
+  if(playerCar?.nameTag)playerCar.nameTag.visible=false;
   for(const remote of Multiplayer.remoteCars.values())if(remote.nameTag)remote.nameTag.visible=Mode==='racing';
   renderer.render(scene, camera);
 }
@@ -3578,9 +3620,10 @@ setTimeout(()=>ApexLiveOperations.start(),1500);
 lastTime = performance.now();
 animate(lastTime);
 </script>
-<script src="./track-editor.js?v=20270102.33"></script>
+<script src="./track-editor.js?v=20270103.1"></script>
 <script src="./apex-features.js?v=20270102.32"></script>
 <script src="./tester-mode.js?v=20270102.26"></script>
-<script src="./localization.js?v=20270102.37"></script>
+<link rel="stylesheet" href="./mobile.css?v=20270103.1">
+<script src="./localization.js?v=20270103.1"></script>
 </body>
 </html>
