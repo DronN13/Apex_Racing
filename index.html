@@ -69,7 +69,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
-<script src="car-models.js?v=20270101.29"></script>
+<script src="car-models.js?v=20270102.1"></script>
+<script src="scenery.js?v=20270102.1"></script>
+<script src="physics.js?v=20270102.1"></script>
 <style>
   :root {
     --accent: #ef4444;
@@ -323,7 +325,7 @@
     <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
     <button id="shop-menu-button" class="btn" onclick="ApexFeatures.openShop()">🛒 Магазин</button>
     <button id="admin-menu-button" class="btn btn-primary" style="display:none" onclick="ApexFeatures.openAdmin()">👑 Админ-панель</button>
-    <button class="btn" onclick="TrackEditor.open()">🧩 Редактор трасс (эксперимент)</button>
+    <button class="btn" onclick="TrackEditor.open()">🧩 Редактор карт</button>
     <button class="btn" onclick="UI.openSettings()">⚙️ Настройки</button>
   </div>
   <div id="car-showroom-panel" aria-label="Предпросмотр автомобилей"><div id="car-showroom-list" class="glass"></div><div id="car-showroom-stage"><canvas id="car-showroom-canvas"></canvas><div id="car-showroom-info"><h2 id="car-showroom-name">Выбери автомобиль</h2><div id="car-showroom-desc" style="color:#cbd5e1;font-size:13px">3D-предпросмотр выбранной машины</div><div id="car-showroom-spec" style="font-size:11px;color:#f97316;margin-top:8px"></div><button id="car-showroom-select" class="btn btn-primary" style="margin-top:10px">ВЫБРАТЬ АВТОМОБИЛЬ</button></div></div></div>
@@ -802,6 +804,12 @@ const TRACKS = [
   { id:'desert_run', name:'Dubai Desert Run', country:'ОАЭ', desc:'Быстрая пустынная трасса с длинными прямыми, песчаными дюнами и резкими связками.', roadWidth:18, lengthLabel:'4.2 км', skyColor:0xf0b56b, fogColor:0xe9c18b, groundColor:0x9a7547, treeDensity:0.02, points:[[0,0,-260],[170,1,-250],[280,2,-160],[300,0,-20],[245,1,130],[120,3,250],[-30,2,280],[-190,0,220],[-285,1,100],[-300,2,-70],[-210,1,-210],[-80,0,-270]] },
   { id:'alpine_ridge', name:'Alpine Ridge', country:'Швейцария', desc:'Горный серпантин с высотными перепадами, каменными склонами и панорамными виражами.', roadWidth:15, lengthLabel:'3.7 км', skyColor:0x8db9e8, fogColor:0xb2c9df, groundColor:0x526b48, treeDensity:0.55, points:[[0,0,-260],[120,12,-220],[215,28,-140],[245,40,-35],[190,48,70],[90,38,155],[-10,22,240],[-125,8,255],[-220,18,175],[-260,32,60],[-215,25,-65],[-130,8,-190]] },
   { id:'test_park', name:'Apex Test Park', country:'Тестовая площадка', desc:'Большая свободная испытательная арена с рампами и кольцами.', roadWidth:320, lengthLabel:'Свободная арена', skyColor:0x7da6c9, fogColor:0x9fb8cc, groundColor:0x53634a, treeDensity:0, points:[[-150,0,-150],[150,0,-150],[150,0,150],[-150,0,150]] }
+ ,{ id:'autumn_forest', local:true, theme:'autumn', road:'asphalt', name:'Autumn Forest', country:'Канада', desc:'Извилистая дорога среди осенних клёнов.', roadWidth:15, lengthLabel:'1.6 км', skyColor:0x93b4d1, fogColor:0xc9b79c, groundColor:0x7a6a32, treeDensity:1.4, points:[[0,0,-200],[130,1,-180],[190,4,-80],[120,6,-10],[200,8,80],[130,6,180],[0,3,150],[-90,2,210],[-190,1,130],[-150,0,20],[-210,1,-90],[-110,0,-190]] }
+ ,{ id:'winter_pass', local:true, theme:'winter', road:'snow', name:'Winter Pass', country:'Норвегия', desc:'Снежный перевал. Скользко!', roadWidth:17, lengthLabel:'1.7 км', skyColor:0xa9c4dd, fogColor:0xcfdcea, groundColor:0xdfe8ef, treeDensity:0.9, points:[[0,0,-220],[150,6,-190],[220,14,-70],[170,20,50],[210,16,160],[90,10,220],[-60,6,180],[-200,8,190],[-240,12,40],[-160,8,-40],[-210,3,-160],[-100,0,-220]] }
+ ,{ id:'sakura_hills', local:true, theme:'sakura', road:'asphalt', name:'Sakura Hills', country:'Япония', desc:'Холмы в цвету и плавные виражи.', roadWidth:14, lengthLabel:'1.5 км', skyColor:0x9fc6ee, fogColor:0xe8d4e2, groundColor:0x5c8a45, treeDensity:1.2, points:[[0,0,-170],[110,2,-190],[180,7,-100],[110,10,-40],[40,8,20],[150,5,90],[100,2,180],[-40,4,160],[-80,8,60],[-180,6,90],[-200,2,-40],[-120,0,-140]] }
+ ,{ id:'red_canyon', local:true, theme:'desert', road:'dirt', name:'Red Canyon Rally', country:'США', desc:'Грунтовое ралли по красному каньону.', roadWidth:16, lengthLabel:'1.8 км', skyColor:0xf0b56b, fogColor:0xe9c18b, groundColor:0xa9703f, treeDensity:0.35, points:[[0,0,-240],[120,3,-200],[100,6,-110],[230,8,-60],[250,4,80],[130,2,100],[140,6,220],[0,9,250],[-80,5,160],[-220,3,180],[-260,0,20],[-170,2,-60],[-230,1,-180],[-110,0,-250]] }
+ ,{ id:'sunset_coast', local:true, theme:'coast', road:'asphalt', name:'Sunset Coast', country:'Италия', desc:'Быстрое побережье с пальмами на закате.', roadWidth:18, lengthLabel:'1.9 км', skyColor:0xf29e76, fogColor:0xeec0a6, groundColor:0x8f9a4e, treeDensity:0.5, points:[[0,0,-210],[180,0,-220],[290,2,-120],[270,3,30],[170,2,90],[60,1,80],[-40,3,160],[-170,4,190],[-280,2,90],[-270,0,-80],[-170,0,-190]] }
+ ,{ id:'neon_drift', local:true, theme:'night', road:'neon', name:'Neon Drift', country:'Гонконг', desc:'Ночная техничная трасса с неоновой разметкой.', roadWidth:16, lengthLabel:'1.4 км', skyColor:0x111827, fogColor:0x334155, groundColor:0x202b38, treeDensity:0.15, points:[[0,0,-160],[140,0,-150],[150,0,-40],[60,0,-30],[70,0,60],[170,0,90],[140,0,180],[0,0,160],[-40,0,60],[-140,0,120],[-190,0,0],[-120,0,-130]] }
 ]; 
 
 const DEFAULT_SAVE = {
@@ -851,7 +859,8 @@ function updateCoinCounter() {
     el.textContent=value===null||value===undefined?'—':Number(value).toLocaleString('ru-RU');
   }
 }
-function getTrackDef(id = Save.trackId) { return TRACKS.find(t => t.id === id) || TRACKS[0]; }
+function getTrackDef(id = Save.trackId) { return TRACKS.find(t => t.id === id) || window.ApexMaps?.track(id) || TRACKS[0]; }
+function allTracks() { return TRACKS.concat(window.ApexMaps?.tracks() || []); }
 function getCarStats() {
   const c = getCarDef();
   const e = ENGINES[Save.engine] || ENGINES.V8;
@@ -1131,7 +1140,7 @@ function applyGraphicsQuality() {
   }
 }
 function applyWeather(w) {
-  const t = getTrackDef();
+  const t = activeTrack && (Mode === 'countdown' || Mode === 'racing') ? activeTrack.def : getTrackDef();
   if (Mode === 'garage' || Mode === 'menu') {
     scene.background = new THREE.Color(0x0b1120);
     scene.fog = new THREE.Fog(0x0b1120, 18, 65);
@@ -1311,31 +1320,24 @@ function buildCarMesh(carDef, cfg) {
 }
 
 let activeTrack = null;
-function buildTrack(trackDef) {
-  while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
+function buildTrack(trackDef, target = worldGroup) {
+  while (target.children.length > 0) target.remove(target.children[0]);
   const pts = trackDef.points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
-  const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
-  const segs = 260, width = trackDef.roadWidth;
-  // Build the shared sampled track path before any geometry or AI code uses it.
-  const samples = [];
-  for (let i = 0; i < segs; i++) {
-    const t = i / segs;
-    const p = curve.getPointAt(t);
-    const tan = curve.getTangentAt(t).normalize();
-    const right = new THREE.Vector3(tan.z, 0, -tan.x).normalize();
-    samples.push({ t, p, tan, right });
-  }
-  // Track runtime collections must exist before any track-specific objects are added.
-  const colliders = [], checkpoints = [], jumpPads = [], jumpRamps = [], structures = [];
-  // Compatibility alias: prevents legacy/typo references from crashing the stunt-track builder.
-  const jumpRams = jumpRamps;
-  const gGeo = trackDef.id==='test_park'
-    ? new THREE.PlaneGeometry(900,900)
-    : new THREE.PlaneGeometry(1400, 1400, 72, 72);
+  const base = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
+  // Старт-финиш можно перенести: вся трасса отсчитывается от startT
+  const startT = trackDef.startT || 0, shift = u => (u + startT) % 1;
+  const curve = startT ? { getPointAt: u => base.getPointAt(shift(u)), getTangentAt: u => base.getTangentAt(shift(u)), getLength: () => base.getLength() } : base;
+  const width = trackDef.roadWidth, length = base.getLength();
+  const segs = trackDef.local ? Math.max(200, Math.min(600, Math.round(length / 5))) : 260;
+  const S = ApexScenery;
+  const themeId = trackDef.theme || ({ spa:'forest', suzuka:'sakura', desert_run:'desert', monaco_city:'night', alpine_ridge:'forest' })[trackDef.id] || 'forest';
+  const theme = S.THEMES[themeId], road = S.ROADS[trackDef.road || 'asphalt'];
+  const rnd = S.random([...trackDef.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
+  const gGeo = trackDef.id==='test_park' ? new THREE.PlaneGeometry(900, 900) : new THREE.PlaneGeometry(1600, 1600, 140, 140);
   gGeo.rotateX(-Math.PI/2);
   const gPos = gGeo.attributes.position;
   const denseSamples = [];
-  for (let j = 0; j < segs; j += 2) {
+  for (let j = 0; j < segs; j += 1) {
     denseSamples.push(curve.getPointAt(j / segs));
   }
   function getTerrainY(gx, gz) {
@@ -1359,9 +1361,6 @@ function buildTrack(trackDef) {
     gPos.setY(i, trackDef.id==='test_park' ? -0.5 : getTerrainY(gx, gz));
   }
   gGeo.computeVertexNormals();
-  // Create the terrain mesh before adding track-specific structures.
-  // The previous code referenced "ground" in the test-park visibility filter
-  // without ever declaring or adding this mesh, which stopped practice mode.
   let groundTexture;
   if(trackDef.id==='test_park'){
     const tileCanvas=document.createElement('canvas');tileCanvas.width=512;tileCanvas.height=512;
@@ -1376,12 +1375,251 @@ function buildTrack(trackDef) {
     groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(1,1);
   }
   const groundMaterial=new THREE.MeshStandardMaterial({
-    color:trackDef.id==='test_park'?0xffffff:0x526b45,
-    map:groundTexture||null,roughness:.92,metalness:0
+    color:0xffffff,
+    map:groundTexture||createGrassTexture(trackDef.groundColor),roughness:.92,metalness:0
   });
   const ground=new THREE.Mesh(gGeo,groundMaterial);
   ground.receiveShadow=true;ground.userData.practiceGround=true;
-  worldGroup.add(ground);
+  target.add(ground);
+
+  if (!trackDef.noMountains && trackDef.id !== 'test_park') {
+    const box = new THREE.Box3().setFromPoints(denseSamples), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    S.mountains(target, themeId, c.x, c.z, Math.max(size.x, size.z) * 0.5 + 240, Math.floor(rnd() * 1e6));
+  }
+  const roadVerts = [], roadUvs = [], roadIdx = [];
+  const slabLeftVerts=[],slabRightVerts=[],slabIdx=[];
+  const railLeftVerts = [], railRightVerts = [], railIdx = [];
+  const curbGeo = new THREE.BoxGeometry(1.0, 0.10, 4.6);
+  const concreteGeo = new THREE.BoxGeometry(2.25, 0.16, 5.8);
+  const curbBlkMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.65 });
+  const curbWhtMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.6 });
+  const postGeo = new THREE.BoxGeometry(0.22, 1.35, 0.22);
+  const railUvs = [];
+  const samples = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const p = curve.getPointAt(t);
+    const tan = curve.getTangentAt(t).normalize();
+    const right = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0,1,0)).normalize();
+    samples.push({ t, p, tan, right });
+    const leftP = p.clone().addScaledVector(right, -width * 0.5);
+    const rightP = p.clone().addScaledVector(right, width * 0.5);
+    roadVerts.push(leftP.x, leftP.y + 0.08, leftP.z, rightP.x, rightP.y + 0.08, rightP.z);
+    roadUvs.push(0, i * length / segs / 12, 1, i * length / segs / 12);
+    for(const [side,arr] of [[-1,slabLeftVerts],[1,slabRightVerts]]){
+      const inner=p.clone().addScaledVector(right,side*(width*.5+.35));
+      const outer=p.clone().addScaledVector(right,side*(width*.5+3.5));
+      arr.push(inner.x,p.y-.035,inner.z,outer.x,p.y-.035,outer.z);
+    }
+    if(i<segs){const q=i*2;slabIdx.push(q,q+2,q+1,q+1,q+2,q+3);}
+    const rl = p.clone().addScaledVector(right, -(width * 0.5 + 1.5));
+    const rr = p.clone().addScaledVector(right, (width * 0.5 + 1.5));
+    railLeftVerts.push(rl.x, rl.y + 0.52, rl.z, rl.x, rl.y + 1.22, rl.z);
+    railRightVerts.push(rr.x, rr.y + 0.52, rr.z, rr.x, rr.y + 1.22, rr.z);
+    railUvs.push(i / segs, 0, i / segs, 1);
+    if (i < segs) {
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      roadIdx.push(a, c, b, b, c, d);
+      railIdx.push(a, b, c, b, d, c);
+    }
+    if (i < segs && i % 2 === 0) {
+      const m = (i % 4 === 0) ? curbBlkMat : curbWhtMat;
+      for (const side of [-1,1]) {
+        const cm = new THREE.Mesh(curbGeo, m);
+        cm.position.copy(p).addScaledVector(right, side * (width * 0.5 + 0.52));
+        cm.position.y += 0.055; cm.lookAt(cm.position.clone().add(tan)); target.add(cm);
+      }
+    }
+    if (i < segs && i % 3 === 0) {
+      for (const s of [-1, 1]) {
+        const post = new THREE.Mesh(postGeo, postMat);
+        post.position.copy(p).addScaledVector(right, s * (width * 0.5 + 1.62)); post.position.y += 0.62;
+        post.castShadow = true;
+        target.add(post);
+      }
+    }
+  }
+  const roadGeo = new THREE.BufferGeometry();
+  roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadVerts, 3));
+  roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUvs, 2));
+  roadGeo.setIndex(roadIdx); roadGeo.computeVertexNormals();
+  const roadMesh = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: S.roadTexture(trackDef.road || 'asphalt'), roughness: road === S.ROADS.ice ? 0.25 : 0.8, side: THREE.DoubleSide }));
+  roadMesh.receiveShadow = true; target.add(roadMesh);
+  const slabMat=new THREE.MeshStandardMaterial({color:0x858b91,roughness:.96,metalness:.02,side:THREE.DoubleSide});
+  if (!['dirt','sand','snow','gravel'].includes(trackDef.road)) [slabLeftVerts,slabRightVerts].forEach(vertices=>{
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geo.setIndex(slabIdx);geo.computeVertexNormals();
+    const slab=new THREE.Mesh(geo,slabMat);slab.receiveShadow=true;slab.castShadow=true;target.add(slab);
+  });
+  const railMat = new THREE.MeshStandardMaterial({ map: createGuardrailTexture(), metalness: 0.6, roughness: 0.38, side: THREE.DoubleSide });
+  [railLeftVerts, railRightVerts].forEach(verts => {
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    rg.setAttribute('uv', new THREE.Float32BufferAttribute(railUvs, 2));
+    rg.setIndex(railIdx); rg.computeVertexNormals();
+    const rm = new THREE.Mesh(rg, railMat); rm.castShadow = true; rm.receiveShadow = true; target.add(rm);
+  });
+
+  // Visible CHECKPOINT mini-gantries around the track
+  const cpMat = new THREE.MeshBasicMaterial({ map: createBannerTexture('CHECKPOINT', '#0284c7') });
+  const cpPillarMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.4 });
+  let cpIndices = [1,2,3,4,5,6,7].map(k => Math.floor(segs * k / 8));
+  if (trackDef.checkpointT) {
+    cpIndices = [...new Set(trackDef.checkpointT.map(t => Math.round(((t - startT + 1) % 1) * segs)))].filter(k => k > 2 && k < segs - 2).sort((a, b) => a - b);
+    if (!cpIndices.length) cpIndices = [1,2,3].map(k => Math.floor(segs * k / 4));
+  }
+  const checkpoints = [];
+  cpIndices.forEach((ci) => {
+    const cs = samples[ci];
+    const cpG = new THREE.Group(); cpG.position.copy(cs.p); cpG.lookAt(cs.p.clone().add(cs.tan));
+    for (const s of [-1, 1]) {
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), cpPillarMat);
+      pil.position.set(s * (width * 0.5 + 1.5), 3.1, 0); pil.castShadow = true; cpG.add(pil);
+    }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(width + 3.6, 1.35, 0.6), cpMat);
+    bar.position.set(0, 5.9, 0); bar.castShadow = true; cpG.add(bar);
+    target.add(cpG);
+    checkpoints.push(cs);
+  });
+  const dirtMat = new THREE.MeshStandardMaterial({ color: 0x6b5842, roughness: 1.0, transparent: true, opacity: 0.78 });
+  for (let i = 4; i < segs; i += 7) {
+    const sm = samples[i];
+    const side = Math.random() > 0.5 ? 1 : -1;
+    const patch = new THREE.Mesh(new THREE.CircleGeometry(1.4 + Math.random()*1.8, 9), dirtMat);
+    patch.rotation.x = -Math.PI/2;
+    patch.position.copy(sm.p).addScaledVector(sm.right, side * (width * 0.5 + 1.8));
+    patch.position.y += 0.03;
+    target.add(patch);
+  }
+
+  const skirtMat = new THREE.MeshStandardMaterial({ color: 0x4b5543, roughness: 1.0, side: THREE.DoubleSide });
+  const skVerts = [], skIdx = [];
+  for (let i = 0; i <= segs; i++) {
+    const sm = samples[i];
+    const lp = sm.p.clone().addScaledVector(sm.right, -(width * 0.5 + 1.2));
+    const rp = sm.p.clone().addScaledVector(sm.right,  (width * 0.5 + 1.2));
+    skVerts.push(lp.x, lp.y + 0.02, lp.z, lp.x, lp.y - 8, lp.z);
+    skVerts.push(rp.x, rp.y + 0.02, rp.z, rp.x, rp.y - 8, rp.z);
+    if (i < segs) {
+      const a = i * 4, b = a + 1, c = a + 4, d = a + 5;
+      skIdx.push(a, c, b, b, c, d);
+      const e = a + 2, f = a + 3, g = a + 6, h = a + 7;
+      skIdx.push(e, f, g, f, h, g);
+    }
+  }
+  const skGeo = new THREE.BufferGeometry();
+  skGeo.setAttribute('position', new THREE.Float32BufferAttribute(skVerts, 3));
+  skGeo.setIndex(skIdx); skGeo.computeVertexNormals();
+  target.add(new THREE.Mesh(skGeo, skirtMat));
+
+  const s0 = samples[0];
+  const sfDecal = new THREE.Mesh(new THREE.PlaneGeometry(width, 5.2), new THREE.MeshBasicMaterial({ map: createStartFinishTexture('START / FINISH') }));
+  sfDecal.rotation.x = -Math.PI/2;
+  sfDecal.position.copy(s0.p); sfDecal.position.y += 0.08;
+  sfDecal.rotation.z = Math.atan2(s0.tan.x, s0.tan.z);
+  target.add(sfDecal);
+
+  const gantry = new THREE.Group(); gantry.position.copy(s0.p); gantry.lookAt(s0.p.clone().add(s0.tan));
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 });
+  const startBannerMat = new THREE.MeshBasicMaterial({ map: createBannerTexture('START / FINISH', '#dc2626') });
+  for (const s of [-1, 1]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.1, 8.8, 1.1), pillarMat);
+    pil.position.set(s * (width * 0.5 + 1.8), 4.4, 0); pil.castShadow = true; gantry.add(pil);
+  }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(width + 4.8, 2.0, 1.0), startBannerMat);
+  bar.position.set(0, 8.3, 0); bar.castShadow = true; gantry.add(bar); target.add(gantry);
+
+  const standMat = new THREE.MeshStandardMaterial({ color: 0x3f4c5e, roughness: 0.78 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+  const crowdColors = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf97316, 0xf8fafc, 0xa855f7];
+  const headGeo = new THREE.SphereGeometry(0.18, 6, 6);
+  const bodyGeo = new THREE.CylinderGeometry(0.16, 0.22, 0.55, 6);
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.8 });
+
+  for (const side of [-1, 1]) {
+    const sg = new THREE.Group();
+    sg.position.copy(s0.p).addScaledVector(s0.right, side * (width * 0.5 + 13)).addScaledVector(s0.tan, 12);
+    sg.lookAt(sg.position.clone().add(s0.tan));
+
+    for (let row = 0; row < 4; row++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1 + row * 1.1, 38), standMat);
+      step.position.set(side * (row * 2.1 - 3.0), (1.1 + row * 1.1) * 0.5 - 0.5, 0);
+      step.castShadow = true; step.receiveShadow = true;
+      sg.add(step);
+
+      const fanCount = 16;
+      for (let f = 0; f < fanCount; f++) {
+        if (Math.random() < 0.22) continue;
+        const z = -16.5 + f * 2.2 + (Math.random() - 0.5) * 0.5;
+        const x = step.position.x + (Math.random() - 0.5) * 0.4;
+        const y = (1.1 + row * 1.1) - 0.5;
+        const shirt = new THREE.MeshStandardMaterial({ color: crowdColors[Math.floor(Math.random()*crowdColors.length)], roughness: 0.85 });
+        const torso = new THREE.Mesh(bodyGeo, shirt);
+        torso.position.set(x, y + 0.28, z);
+        const head = new THREE.Mesh(headGeo, skinMat);
+        head.position.set(x, y + 0.72, z);
+        sg.add(torso, head);
+      }
+    }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.7, 40), roofMat);
+    roof.position.set(side * 0.4, 7.6, 0);
+    roof.castShadow = true; sg.add(roof);
+    target.add(sg);
+  }
+  const colliders = [];
+  const byType = {};
+  const clearOfRoad = (x, z, gap) => denseSamples.every(q => (q.x - x) ** 2 + (q.z - z) ** 2 > (width * 0.5 + gap) ** 2);
+  const put = (type, x, z, rot, scale, y = getTerrainY(x, z) - 0.15) => {
+    (byType[type] = byType[type] || []).push({ x, y, z, rot, scale });
+    if (S.COLLIDE[type]) colliders.push({ x, z, r: S.COLLIDE[type] * Math.min(scale, 1.6) });
+  };
+  if (trackDef.id !== 'test_park') {
+    const step = Math.max(1, Math.round(9 * segs / length));
+    for (let i = 0; i < segs; i += step) {
+      const sm = samples[i];
+      for (const s of [-1, 1]) {
+        if (rnd() <= 0.62 * trackDef.treeDensity) {
+          const dist = width * 0.5 + 8 + rnd() * 26;
+          const x = sm.p.x + sm.right.x * s * dist, z = sm.p.z + sm.right.z * s * dist;
+          if (clearOfRoad(x, z, 6)) put(theme.trees[Math.floor(rnd() * theme.trees.length)], x, z, rnd() * 6.28, 0.75 + rnd() * 0.55);
+        }
+        if (trackDef.treeDensity > 0.1 && rnd() < 0.22) {
+          const dist = width * 0.5 + 4.5 + rnd() * 10, x = sm.p.x + sm.right.x * s * dist, z = sm.p.z + sm.right.z * s * dist;
+          if (clearOfRoad(x, z, 3.5)) put(themeId === 'desert' || rnd() < 0.3 ? 'rock' : 'bush', x, z, rnd() * 6.28, 0.5 + rnd() * 0.6);
+        }
+      }
+    }
+    // Дальний лес до подножия гор
+    for (let n = 0; n < 420 * Math.min(1.2, trackDef.treeDensity); n++) {
+      const sm = samples[Math.floor(rnd() * segs)], a = rnd() * 6.28, d = 45 + rnd() * 140;
+      const x = sm.p.x + Math.cos(a) * d, z = sm.p.z + Math.sin(a) * d;
+      if (clearOfRoad(x, z, 30)) put(theme.trees[Math.floor(rnd() * theme.trees.length)], x, z, rnd() * 6.28, 0.9 + rnd() * 0.8);
+    }
+    // Украшения готовых трасс: флаги, щиты, шины
+    if (!trackDef.custom) {
+      for (let i = 14; i < segs - 10; i += Math.max(8, Math.round(70 * segs / length))) {
+        const sm = samples[i], s = rnd() < 0.5 ? -1 : 1, type = ['billboard','tires','tent','hay','flag','lamp'][Math.floor(rnd() * 6)];
+        const dist = width * 0.5 + 5.5, x = sm.p.x + sm.right.x * s * dist, z = sm.p.z + sm.right.z * s * dist;
+        if (clearOfRoad(x, z, 4)) put(type, x, z, Math.atan2(sm.p.x - x, sm.p.z - z), 1);
+      }
+      for (const s of [-1, 1]) for (let k = 1; k <= 4; k++) {
+        const sm = samples[segs - k * 3], x = sm.p.x + sm.right.x * s * (width * 0.5 + 3.5), z = sm.p.z + sm.right.z * s * (width * 0.5 + 3.5);
+        put('flag', x, z, 0, 0.8, sm.p.y - 0.2);
+      }
+    }
+  }
+  const jumpPads=[];
+  const jumpRamps=[];
+  const structures=[];
+  for (const o of trackDef.decorations || []) {
+    const y = clearOfRoad(o.x, o.z, 0.5) ? getTerrainY(o.x, o.z) - 0.1 : samples.reduce((b, q) => ((q.p.x-o.x)**2 + (q.p.z-o.z)**2 < b.d ? { d:(q.p.x-o.x)**2 + (q.p.z-o.z)**2, y:q.p.y } : b), { d:Infinity, y:0 }).y;
+    put(o.type, o.x, o.z, o.rot, o.scale, y);
+    if (o.type === 'ramp') jumpRamps.push({ x:o.x, z:o.z, r:5 * o.scale, power:0.48 });
+  }
+  for (const [type, list] of Object.entries(byType)) S.instances(target, type, list);
   if(trackDef.id==='test_park'){
     // Flat stunt arena with true sloped ramp meshes, a separate trampoline and a shaped loop.
     const rampMat=new THREE.MeshStandardMaterial({color:0xf97316,metalness:.12,roughness:.72});
@@ -1413,7 +1651,7 @@ function buildTrack(trackDef) {
         const rail=new THREE.Mesh(new THREE.BoxGeometry(.42,.8,spot.length),railMat);
         rail.position.set(side*(halfW-.2),rise*.5+.42,0);rail.rotation.x=-angle;rail.castShadow=true;group.add(rail);
       }
-      worldGroup.add(group);
+      target.add(group);
       jumpRamps.push({x:spot.x,z:spot.z,yaw:spot.yaw,halfW:halfW-.25,halfL,rise,length:spot.length});
       structures.push({x:spot.x,z:spot.z,type:'ramp'});
     });
@@ -1425,7 +1663,7 @@ function buildTrack(trackDef) {
     const padTop=new THREE.Mesh(new THREE.CylinderGeometry(4.85,4.85,.18,32),new THREE.MeshStandardMaterial({color:0x38bdf8,emissive:0x0369a1,emissiveIntensity:.65,roughness:.35}));
     padTop.position.y=.72;padGroup.add(padTop);
     for(let i=0;i<12;i++){const a=i/12*Math.PI*2;const spring=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.55,8),railMat);spring.position.set(Math.cos(a)*3.9,.37,Math.sin(a)*3.9);padGroup.add(spring);}
-    worldGroup.add(padGroup);jumpPads.push({x:34,z:-35,r:4.7,power:1.05});structures.push({x:34,z:-35,type:'trampoline'});
+    target.add(padGroup);jumpPads.push({x:34,z:-35,r:4.7,power:1.05});structures.push({x:34,z:-35,type:'trampoline'});
 
     // Large loop-shaped passage: entry, rising vertical arc, slight sideways drift, and exit.
     const loopPath=new THREE.CatmullRomCurve3([
@@ -1436,16 +1674,16 @@ function buildTrack(trackDef) {
       new THREE.Vector3(27,3,66),new THREE.Vector3(19,.2,68)
     ],false,'catmullrom',.45);
     const loopTube=new THREE.Mesh(new THREE.TubeGeometry(loopPath,220,5.2,20,false),new THREE.MeshStandardMaterial({color:0x64748b,metalness:.18,roughness:.68,side:THREE.DoubleSide}));
-    loopTube.castShadow=true;loopTube.receiveShadow=true;loopTube.userData.practiceStructure=true;worldGroup.add(loopTube);
+    loopTube.castShadow=true;loopTube.receiveShadow=true;loopTube.userData.practiceStructure=true;target.add(loopTube);
     const loopStripe=new THREE.Mesh(new THREE.TubeGeometry(loopPath,220,5.25,10,false),new THREE.MeshStandardMaterial({color:0xf97316,wireframe:true,roughness:.7}));
-    loopStripe.userData.practiceStructure=true;worldGroup.add(loopStripe);
+    loopStripe.userData.practiceStructure=true;target.add(loopStripe);
     structures.push({x:-29,z:48,type:'loop-entry'},{x:19,z:68,type:'loop-exit'});
     const signMat=new THREE.MeshStandardMaterial({color:0xf97316,emissive:0x7c2d12,emissiveIntensity:.35});
-    const sign=new THREE.Mesh(new THREE.BoxGeometry(10,1.2,.35),signMat);sign.position.set(-29,5,48);sign.userData.practiceStructure=true;worldGroup.add(sign);
+    const sign=new THREE.Mesh(new THREE.BoxGeometry(10,1.2,.35),signMat);sign.position.set(-29,5,48);sign.userData.practiceStructure=true;target.add(sign);
     const coneMat=new THREE.MeshStandardMaterial({color:0xf97316,roughness:.65});
     for(let i=0;i<20;i++){
       const a=i/20*Math.PI*2,cone=new THREE.Mesh(new THREE.ConeGeometry(.55,1.35,8),coneMat);
-      cone.position.set(Math.cos(a)*42,.2,Math.sin(a)*42);cone.userData.practiceStructure=true;worldGroup.add(cone);
+      cone.position.set(Math.cos(a)*42,.2,Math.sin(a)*42);cone.userData.practiceStructure=true;target.add(cone);
     }
   }
   if(trackDef.id==='monaco_city'){
@@ -1459,15 +1697,16 @@ function buildTrack(trackDef) {
         const building=new THREE.Group();building.position.set(pos.x,0,pos.z);building.lookAt(building.position.clone().add(sm.tan));
         const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),buildingMats[Math.floor(Math.random()*buildingMats.length)]);body.position.y=h/2-1;body.castShadow=true;body.receiveShadow=true;building.add(body);
         for(let row=0;row<Math.floor(h/5);row++)for(let col=0;col<2;col++){const win=new THREE.Mesh(new THREE.PlaneGeometry(1.2,1.7),windowMat);win.position.set((col-.5)*w*.42,3+row*4.5,d/2+.03);building.add(win);}
-        worldGroup.add(building);
-        if(i%40===8){const lamp=new THREE.PointLight(0x60a5fa,1.2,38);lamp.position.set(pos.x,h+5,pos.z);worldGroup.add(lamp);}
+        target.add(building);
+        if(i%40===8){const lamp=new THREE.PointLight(0x60a5fa,1.2,38);lamp.position.set(pos.x,h+5,pos.z);target.add(lamp);}
       }
     }
   }
   if(trackDef.id==='test_park'){
-    worldGroup.children.forEach(obj=>{obj.visible=(obj===ground)||obj.userData.practiceGround===true||obj.userData.practiceStructure===true;});
+    target.children.forEach(obj=>{obj.visible=(obj===ground)||obj.userData.practiceGround===true||obj.userData.practiceStructure===true;});
   }
-  activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, jumpPads, jumpRamps, structures, length: curve.getLength() };
+  activeTrack = { def: trackDef, curve, samples, width, colliders, checkpoints, jumpPads, jumpRamps, structures, length, grip: road.grip, groundY: getTerrainY };
+  return activeTrack;
 }
 
 let Mode = 'menu';
@@ -1619,41 +1858,33 @@ const ApexControls = (() => {
 function updatePlayerPhysics(dt) {
   if (!playerCar || !activeTrack) return;
   const st = getCarStats();
-  const rainMul = raceCfg.weather === 'rain' ? 0.82 : 1.0;
+  const rainMul = raceCfg.weather === 'rain' ? 0.75 : 1.0;
   const throttle = (ApexControls.isDown('accelerate') || ApexControls.touch.throttle) ? 1 : 0;
   const brake    = (ApexControls.isDown('brake') || ApexControls.touch.brake) ? 1 : 0;
   const left     = (ApexControls.isDown('left') ? 1 : 0) + Math.max(0,-ApexControls.touch.steer);
   const right    = (ApexControls.isDown('right') ? 1 : 0) + Math.max(0,ApexControls.touch.steer);
   const handbrake = ApexControls.isDown('handbrake') ? 1 : 0;
   const boostKey  = ApexControls.isDown('nitro') ? 1 : 0;
-  const targetSteer = (left - right) * 0.55;
-  playerCar.steer += (targetSteer - playerCar.steer) * Math.min(1, dt * 10);
-  let boostMul = 1.0;
   playerCar.isBoosting = !!(boostKey && throttle && playerCar.boost > 0.02);
-  if (playerCar.isBoosting) { boostMul = 1.38; playerCar.boost = Math.max(0, playerCar.boost - dt * 0.28); }
-  else { playerCar.boost = Math.min(1, playerCar.boost + dt * 0.09); }
+  if (playerCar.isBoosting) playerCar.boost = Math.max(0, playerCar.boost - dt * 0.28);
+  else playerCar.boost = Math.min(1, playerCar.boost + dt * 0.09);
   const fwd = new THREE.Vector3(Math.sin(playerCar.yaw), 0, Math.cos(playerCar.yaw));
   const rgt = new THREE.Vector3(fwd.z, 0, -fwd.x);
-  let fwdSpeed = playerCar.vel.dot(fwd), latSpeed = playerCar.vel.dot(rgt);
-  const maxMs = (st.topSpeed / 3.6) * boostMul;
-  let accelForce = 0;
-  if (throttle) accelForce += st.accel * boostMul;
-  if (brake) accelForce -= fwdSpeed > 1 ? 26 : 12;
-  if (handbrake) accelForce -= Math.sign(fwdSpeed) * 7;
-  accelForce -= fwdSpeed * Math.abs(fwdSpeed) * 0.0042;
-  fwdSpeed += accelForce * dt;
-  if (fwdSpeed > maxMs) fwdSpeed = maxMs;
-  if (fwdSpeed < -18) fwdSpeed = -18;
-  if (!throttle && !brake && Math.abs(fwdSpeed) < 0.25) fwdSpeed = 0;
-  const speedFactor = Math.min(1, Math.abs(fwdSpeed) / 10);
-  const turnSign = fwdSpeed >= -0.1 ? 1 : -1;
-  // Softer tire response allows controllable slip.
-  const baseGrip = st.grip * rainMul * 0.78;
-  // Handbrake locks the rear axle; front steering remains effective.
-  const gripFactor = baseGrip * (handbrake ? 0.24 : 1.0);
-  const driftYawAssist = handbrake ? 1.42 : (Math.abs(latSpeed) > 2.2 ? 1.12 : 1.0);
-  playerCar.yaw += playerCar.steer * 2.65 * speedFactor * turnSign * (Save.drivetrain === 'FWD' ? 0.94 : 1.06) * driftYawAssist * dt;
-  latSpeed *= Math.max(0, 1 - gripFactor * (handbrake ? 2.1 : 3.65) * dt);
+  const phys = playerCar.phys || (playerCar.phys = { vx:0, vy:0, r:0 });
+  if (playerCar.vel.lengthSq() === 0) { phys.r = 0; phys.ax = 0; phys.ay = 0; }
+  phys.vx = playerCar.vel.dot(fwd); phys.vy = playerCar.vel.dot(rgt);
+  const spoiler = SPOILERS[Save.spoiler] || SPOILERS.none;
+  const spec = { mass: st.mass + 80, power: st.hp * 745.7 * (window.ApexSessionData?.inventory?.includes('turbo_stage1') ? 1.22 : 1),
+    topMs: st.topSpeed / 3.6, mu: st.grip, drive: Save.drivetrain, clA: 0.15 + spoiler.downforce * 3.5, cdA: 0.68 + spoiler.drag,
+    wheelBase: getCarDef().wheelBase };
+  const before = findClosestSample(playerCar.pos).sample;
+  let slope = before.tan.y * (fwd.x * before.tan.x + fwd.z * before.tan.z);
+  if (playerCar.onRamp) slope = Math.sin(Math.atan2(playerCar.onRamp.rise, playerCar.onRamp.length)) * (fwd.x * Math.sin(playerCar.onRamp.yaw) + fwd.z * Math.cos(playerCar.onRamp.yaw));
+  ApexPhysics.advance(phys, spec, { throttle, brake, steer: THREE.MathUtils.clamp(left - right, -1, 1), handbrake, boost: playerCar.isBoosting },
+    { grip: (activeTrack.grip || 1) * rainMul, slope, onGround: !playerCar.airborne }, dt);
+  playerCar.yaw += phys.dyaw;
+  playerCar.steer = phys.delta || 0;
+  let fwdSpeed = phys.vx, latSpeed = phys.vy;
   const newFwd = new THREE.Vector3(Math.sin(playerCar.yaw), 0, Math.cos(playerCar.yaw));
   const newRgt = new THREE.Vector3(newFwd.z, 0, -newFwd.x);
   playerCar.vel.copy(newFwd).multiplyScalar(fwdSpeed).addScaledVector(newRgt, latSpeed);
@@ -1665,14 +1896,14 @@ function updatePlayerPhysics(dt) {
   const maxLat = raceCfg.practice ? 230 : activeTrack.width * 0.5 + 0.3;
   if (Math.abs(lateralOffset) > maxLat) {
     playerCar.pos.addScaledVector(cl.sample.right, -Math.sign(lateralOffset) * (Math.abs(lateralOffset) - maxLat));
-    // Soft track edge: progressively bleed speed instead of a sticky-wall stop.
-    playerCar.vel.multiplyScalar(0.94);
-    const edgeNormalSpeed = playerCar.vel.dot(cl.sample.right);
-    playerCar.vel.addScaledVector(cl.sample.right, -edgeNormalSpeed * 0.42);
-    Sound.crash(Math.abs(fwdSpeed) / 60);
+    const side = -Math.sign(lateralOffset);
+    const hit = ApexPhysics.bounce(playerCar.vel, cl.sample.right.x * side, cl.sample.right.z * side, 0.2, 0.25);
+    if (hit > 1) phys.r *= 0.5;
+    if (hit > 1) Sound.crash(Math.min(1, hit / 20));
   }
   if(playerCar.jumpCooldown>0)playerCar.jumpCooldown=Math.max(0,playerCar.jumpCooldown-dt);
-  let groundY=cl.sample.p.y, onPhysicalRamp=false, rampExitSpeed=0;
+  let groundY=cl.sample.p.y, onPhysicalRamp=false, rampExitSpeed=0, exitSlope=0;
+  playerCar.onRamp=null;
   if(activeTrack.jumpRamps?.length){
     for(const ramp of activeTrack.jumpRamps){
       const dx=playerCar.pos.x-ramp.x,dz=playerCar.pos.z-ramp.z;
@@ -1680,18 +1911,17 @@ function updatePlayerPhysics(dt) {
       const localZ=dx*Math.sin(ramp.yaw)+dz*Math.cos(ramp.yaw);
       if(Math.abs(localX)<=ramp.halfW && localZ>=-ramp.halfL && localZ<=ramp.halfL){
         const rampY=-.5+(localZ+ramp.halfL)*(ramp.rise/(ramp.length));
-        if(rampY>=groundY-.05){groundY=rampY;onPhysicalRamp=true;}
+        if(rampY>=groundY-.05){groundY=rampY;onPhysicalRamp=true;playerCar.onRamp=ramp;}
       }else if(Math.abs(localX)<=ramp.halfW+1.5 && localZ>ramp.halfL && localZ<ramp.halfL+2.2){
-        rampExitSpeed=Math.max(rampExitSpeed,Math.max(0,fwdSpeed));
+        rampExitSpeed=Math.max(rampExitSpeed,Math.max(0,fwdSpeed));exitSlope=ramp.rise/ramp.length;
       }
     }
   }
   // Leaving the raised end of the solid ramp turns its slope and forward speed into a natural take-off.
   if(!onPhysicalRamp && rampExitSpeed>7 && playerCar.jumpCooldown<=0){
-    const lateralLaunch=playerCar.vel.dot(cl.sample.right);
-    playerCar.jumpVelocity=Math.max(2,rampExitSpeed*.19);
-    playerCar.airRollRate=THREE.MathUtils.clamp(playerCar.steer*1.1+lateralLaunch*.06,-2.5,2.5);
-    playerCar.airPitchRate=THREE.MathUtils.clamp(.12+rampExitSpeed*.003,-.1,.65);
+    playerCar.jumpVelocity=rampExitSpeed*exitSlope;
+    playerCar.airRollRate=THREE.MathUtils.clamp(phys.r*0.15,-0.4,0.4);
+    playerCar.airPitchRate=0.2;
     playerCar.wasAirborne=true;playerCar.jumpCooldown=.65;
   }
   // Separate trampoline trigger; no hidden launch trigger exists under the ramps.
@@ -1700,18 +1930,17 @@ function updatePlayerPhysics(dt) {
     if(pad){const lateralLaunch=playerCar.vel.dot(cl.sample.right);playerCar.jumpVelocity=Math.max(8,Math.abs(fwdSpeed)*pad.power*.72);playerCar.airRollRate=THREE.MathUtils.clamp(playerCar.steer*1.1+lateralLaunch*.06,-2.5,2.5);playerCar.airPitchRate=.28;playerCar.wasAirborne=true;playerCar.jumpCooldown=1.1;}
   }
   const airborne=playerCar.jumpVelocity!==0||playerCar.pos.y>groundY+.12;
+  playerCar.airborne=airborne;
   if(airborne){
     playerCar.pos.y+=playerCar.jumpVelocity*dt;
-    playerCar.jumpVelocity-=26*dt;
-    // Mid-air steering changes attitude gradually; there is no random coin-flip rollover.
-    playerCar.airRollRate+=playerCar.steer*1.05*dt;
+    playerCar.jumpVelocity-=ApexPhysics.G*dt;
     playerCar.airRollRate*=Math.max(0,1-.12*dt);
     playerCar.airPitchRate*=Math.max(0,1-.16*dt);
     playerCar.roll+=playerCar.airRollRate*dt;
     playerCar.pitch+=playerCar.airPitchRate*dt;
     if(playerCar.pos.y<=groundY){
-      playerCar.pos.y=groundY;playerCar.jumpVelocity=0;
-      const hardLanding=Math.abs(playerCar.airRollRate)+Math.abs(latSpeed)*.08;
+      playerCar.pos.y=groundY;playerCar.jumpImpact=playerCar.jumpVelocity;playerCar.jumpVelocity=0;
+      const hardLanding=Math.abs(playerCar.roll)+Math.abs(latSpeed)*.08+Math.max(0,-playerCar.jumpImpact-6)*.15;
       if(hardLanding>.85){playerCar.roll=THREE.MathUtils.clamp(playerCar.roll,-2.15,2.15);playerCar.vel.multiplyScalar(.78);Sound.crash(Math.min(1,hardLanding/2.8));}
       else {playerCar.roll*=.72;playerCar.pitch*=.65;}
       playerCar.airRollRate=0;playerCar.airPitchRate=0;playerCar.wasAirborne=false;
@@ -1731,8 +1960,8 @@ function updatePlayerPhysics(dt) {
       const dist = Math.sqrt(dx*dx + dz*dz) || 1;
       playerCar.pos.x = col.x + (dx/dist)*minDist;
       playerCar.pos.z = col.z + (dz/dist)*minDist;
-      playerCar.vel.multiplyScalar(0.5);
-      Sound.crash(0.8);
+      const hit = ApexPhysics.bounce(playerCar.vel, dx/dist, dz/dist, 0.2, 0.3);
+      if (hit > 1) { phys.r += (dx * playerCar.vel.z - dz * playerCar.vel.x > 0 ? 1 : -1) * Math.min(1.2, hit * 0.05); Sound.crash(Math.min(1, hit / 20)); }
     }
   }
   for (const ai of aiCars) {
@@ -1752,14 +1981,14 @@ function updatePlayerPhysics(dt) {
       const rvz = playerCar.vel.z - ai.vel.z;
       const relNormal = rvx * nx + rvz * nz;
       if (relNormal < 0) {
-        const pMass = 1.35; // Player now has solid weight!
-        const aMass = ai.mass || 1.05;
+        const pMass = st.mass + 80;
+        const aMass = (ai.mass || 1.05) * 1400;
         const invSum = 1 / (pMass + aMass);
-        const j = -1.05 * relNormal;
-        playerCar.vel.x += nx * j * (aMass * invSum);
-        playerCar.vel.z += nz * j * (aMass * invSum);
-        ai.vel.x -= nx * j * (pMass * invSum);
-        ai.vel.z -= nz * j * (pMass * invSum);
+        const j = -1.2 * relNormal * pMass * aMass * invSum;
+        playerCar.vel.x += nx * j / pMass;
+        playerCar.vel.z += nz * j / pMass;
+        ai.vel.x -= nx * j / aMass;
+        ai.vel.z -= nz * j / aMass;
         const impactStrength = Math.abs(relNormal);
         if (impactStrength > 5.0) {
           playerCar.yaw += (Math.random() > 0.5 ? 1 : -1) * Math.min(0.09, impactStrength * 0.003);
@@ -1771,8 +2000,10 @@ function updatePlayerPhysics(dt) {
     }
   }
   const susp = Save.suspStiff || 1.0;
-  playerCar.pitch += ((throttle ? -0.032 : brake ? 0.042 : 0) / susp - playerCar.pitch) * Math.min(1, dt * 8);
-  playerCar.roll  += ((playerCar.steer * Math.min(1, Math.abs(fwdSpeed)/22) * 0.065) / susp - playerCar.roll) * Math.min(1, dt * 8);
+  if (!playerCar.airborne) {
+    playerCar.pitch += (THREE.MathUtils.clamp(-(phys.ax || 0) * 0.0045, -0.05, 0.06) / susp - playerCar.pitch) * Math.min(1, dt * 8);
+    playerCar.roll  += (THREE.MathUtils.clamp((phys.ay || 0) * 0.006, -0.08, 0.08) / susp - playerCar.roll) * Math.min(1, dt * 8);
+  }
   playerCar.wheelSpin += fwdSpeed * dt * 2.6;
   const m = playerCar.mesh;
   m.root.position.copy(playerCar.pos); m.root.rotation.y = playerCar.yaw;
@@ -1792,19 +2023,24 @@ function updatePlayerPhysics(dt) {
   m.steerWheel.rotation.z = playerCar.steer * 1.4;
   m.wheels.forEach(w => { w.spinGroup.rotation.x = (!w.front && handbrake) ? playerCar.wheelSpin * 0.035 : playerCar.wheelSpin; if (w.front) w.steerPivot.rotation.y = playerCar.steer; });
   const kmh = Math.abs(fwdSpeed * 3.6);
-  const newGear = fwdSpeed < -0.5 ? 'R' : kmh < 35 ? 1 : kmh < 78 ? 2 : kmh < 128 ? 3 : kmh < 185 ? 4 : kmh < 250 ? 5 : 6;
+  const newGear = phys.gear;
   if (newGear !== playerCar.gear && Mode === 'racing') Sound.shift();
   playerCar.gear = newGear;
-  const maxForGear = newGear === 1 ? 45 : newGear === 2 ? 90 : newGear === 3 ? 140 : newGear === 4 ? 200 : newGear === 5 ? 265 : st.topSpeed;
-  playerCar.rpm = Math.min(1, Math.max(0.18, kmh / maxForGear));
+  playerCar.rpm = Math.min(1, Math.max(0.18, phys.rpm));
   Sound.updateEngine(playerCar.rpm, Mode === 'racing', Math.min(1, Math.abs(latSpeed) / 8 + (handbrake && kmh > 25 ? 0.8 : 0)));
   const curT = cl.sample.t;
-  if (Mode === 'racing' && !raceCfg.practice && !window.ApexTestMode?.active && activeTrack.checkpoints?.length === 7) {
+  if (Mode === 'racing' && !raceCfg.practice && !window.ApexTestMode?.active && !activeTrack.def.local && activeTrack.checkpoints?.length === 7) {
     const nextCp = activeTrack.checkpoints[raceCheckpointCursor];
     if (nextCp && playerCar.lastT < nextCp.t && curT >= nextCp.t) {
       const checkpointIndex = raceCheckpointCursor;
       raceCheckpointCursor = (raceCheckpointCursor + 1) % 7;
       ApexRace.checkpoint(checkpointIndex);
+    }
+  }
+  if (activeTrack.def.local && !raceCfg.practice) {
+    const next = activeTrack.checkpoints[raceCheckpointCursor];
+    if (next && playerCar.lastT < next.t && curT >= next.t && curT - playerCar.lastT < 0.1) {
+      raceCheckpointCursor++; toast(`Контрольная точка ${raceCheckpointCursor} / ${activeTrack.checkpoints.length}`);
     }
   }
   // Track last passed checkpoint for wrong-way teleport
@@ -1835,9 +2071,11 @@ function updatePlayerPhysics(dt) {
     wrongWayTimer = Math.max(0, wrongWayTimer - dt * 2);
     if (wwBanner) wwBanner.classList.add('hidden');
   }
-  if (curT > 0.42 && curT < 0.62) checkpointPassed = true;
+  if (activeTrack.def.local && !raceCfg.practice) checkpointPassed = raceCheckpointCursor >= activeTrack.checkpoints.length;
+  else if (curT > 0.42 && curT < 0.62) checkpointPassed = true;
   if (playerCar.lastT > 0.85 && curT < 0.15 && checkpointPassed) {
     checkpointPassed = false;
+    if (activeTrack.def.local) raceCheckpointCursor = 0;
     if(raceCfg.practice){currentLap++;lapTimer=0;}
     else {
       if (lapTimer < bestLap) {
@@ -1846,8 +2084,8 @@ function updatePlayerPhysics(dt) {
         if (!Save.bestTimes[tid] || bestLap < Save.bestTimes[tid]) { Save.bestTimes[tid] = bestLap; persistSave(); }
       }
       const finalLap = currentLap >= raceCfg.laps;
-      if (window.ApexTestMode?.active) {
-        if (finalLap) finishRace({ accepted: false, error: 'В локальном тестовом режиме результаты и награды не сохраняются.' });
+      if (window.ApexTestMode?.active || activeTrack.def.local) {
+        if (finalLap) finishRace({ accepted: false, error: activeTrack.def.local ? 'На новых и своих трассах время не проверяется сервером и награды не начисляются.' : 'В локальном тестовом режиме результаты и награды не сохраняются.' });
         else { currentLap++; lapTimer = 0; toast(`КРУГ ${currentLap} / ${raceCfg.laps}`); }
       } else {
         ApexRace.completeLap().then(serverResult => {
@@ -1916,7 +2154,6 @@ function updateAI(dt) {
     // Read the bend from the track itself, then slow down before entering it.
     const bendDot = clamp(nearSample.tan.dot(farSample.tan), -1, 1);
     const bendAngle = Math.acos(bendDot);
-    const cornerFactor = clamp(1 - bendAngle * 0.62, 0.58, 1);
     let targetLane = ai.preferredLane + Math.sin(nowSec * 0.55 + ai.weavePhase) * ai.weave;
     const currentLateral = ai.pos.clone().sub(cl.sample.p).dot(cl.sample.right);
     const safeEdge = activeTrack.width * 0.5 - 1.15;
@@ -1956,11 +2193,22 @@ function updateAI(dt) {
     const newRight = new THREE.Vector3(newFwd.z, 0, -newFwd.x);
     let forwardSpeed = ai.vel.dot(newFwd);
     let lateralSpeed = ai.vel.dot(newRight);
-    const baseAccel = ai.style === 'aggressive' ? 22 : 20;
-    const desiredSpeed = ai.targetSpeed * cornerFactor * (ai.stunTimer > 0 ? 0.55 : 1);
+    const surface = (activeTrack.grip || 1) * (raceCfg.weather === 'rain' ? 0.75 : 1);
+    const skill = raceCfg.diff === 'hard' ? 1.05 : raceCfg.diff === 'easy' ? 0.78 : 0.92;
+    const spacing = activeTrack.length / count;
+    let limit = ai.targetSpeed;
+    for (let k = 0; k * spacing < 140; k += 3) {
+      const t0 = samples[wrap(cl.idx + k)].tan, t1 = samples[wrap(cl.idx + k + 5)].tan;
+      const bend = Math.acos(clamp(t0.dot(t1), -1, 1));
+      if (bend < 0.02) continue;
+      const corner = ApexPhysics.cornerSpeed(5 * spacing / bend, 1.2 * surface * skill);
+      limit = Math.min(limit, Math.sqrt(corner * corner + 2 * 8 * surface * k * spacing));
+    }
+    const baseAccel = Math.min(9, 280 / Math.max(10, speedNow)) * surface * (ai.style === 'aggressive' ? 1.08 : 1);
+    const desiredSpeed = limit * (ai.stunTimer > 0 ? 0.55 : 1);
     const speedError = desiredSpeed - Math.max(0, forwardSpeed);
-    forwardSpeed += clamp(speedError, -34, baseAccel) * dt;
-    forwardSpeed = clamp(forwardSpeed, -3, desiredSpeed + 1.5);
+    forwardSpeed += clamp(speedError, -11 * surface, baseAccel) * dt;
+    forwardSpeed = clamp(forwardSpeed, -3, ai.targetSpeed + 1.5);
     const grip = ai.style === 'drifter' ? 4.2 : ai.style === 'smooth' ? 7.2 : 5.8;
     lateralSpeed *= Math.max(0, 1 - grip * dt);
     ai.vel.copy(newFwd).multiplyScalar(forwardSpeed).addScaledVector(newRight, lateralSpeed);
@@ -2149,7 +2397,7 @@ const Game = {
       const diffSelect=document.getElementById('pr-diff');
       const weatherSelect=document.getElementById('pr-weather');
       if(!trackSelect||!carSelect||!lapsSelect||!diffSelect||!weatherSelect) throw new Error('Не найдены настройки заезда. Закрой окно и нажми «Начать гонку» ещё раз.');
-      const selectedTrack=TRACKS.find(t=>t.id===trackSelect.value);
+      const selectedTrack=allTracks().find(t=>t.id===trackSelect.value);
       const selectedCar=CARS.find(c=>c.id===carSelect.value);
       if(!selectedTrack) throw new Error('Выбранная трасса не найдена. Открой параметры заезда заново.');
       if(!selectedCar||(!ownsCar(selectedCar.id)&&selectedCar.id!==Save.carId)) throw new Error('Этот автомобиль недоступен. Выбери свой автомобиль.');
@@ -2181,13 +2429,16 @@ const Game = {
     garageGroup.visible = false; worldGroup.visible = true;
     buildTrack(getTrackDef(Save.trackId));
     createPlayerEntity(); if(raceCfg.practice){aiCars.forEach(a=>scene.remove(a.mesh.root));aiCars=[];}else createAIEntities();
-    const s0 = activeTrack.samples[0];
+    const def = activeTrack.def, spawnU = def.spawnT === undefined ? 0 : (def.spawnT - (def.startT || 0) + 1) % 1;
+    const spawnIdx = Math.round(spawnU * (activeTrack.samples.length - 1));
+    const s0 = activeTrack.samples[spawnIdx];
     if(raceCfg.practice){playerCar.pos.set(0,0.1,0);playerCar.yaw=0;}
     else {playerCar.pos.copy(s0.p);playerCar.pos.y += 0.1;playerCar.yaw = Math.atan2(s0.tan.x, s0.tan.z);}
-    playerCar.vel.set(0,0,0); playerCar.speed = 0; playerCar.lastT = 0;
+    playerCar.vel.set(0,0,0); playerCar.speed = 0; playerCar.lastT = raceCfg.practice ? 0 : spawnU;
+    lastCheckpointIdx = 0; wrongWayTimer = 0;
     raceTimer = 0; lapTimer = 0; currentLap = 1; bestLap = Infinity; checkpointPassed = false; raceCheckpointCursor = 0;
     Mode = 'countdown'; applyWeather(raceCfg.weather);
-    if (!raceCfg.practice && !window.ApexTestMode?.active && window.ApexSessionData?.verified === true) ApexRace.start();
+    if (!raceCfg.practice && !def.local && !window.ApexTestMode?.active && window.ApexSessionData?.verified === true) ApexRace.start();
     document.getElementById('h-weather-lbl').textContent = 'Погода: ' + (raceCfg.weather === 'rain' ? 'Дождь' : raceCfg.weather === 'cloudy' ? 'Облачно' : 'Ясно');
     if (Save.showHud) document.getElementById('hud').classList.remove('hidden');
     const sl = document.getElementById('start-lights');
@@ -2612,7 +2863,7 @@ const Multiplayer={
  },
  async createRoom(){
   const name=(prompt('Название комнаты:','Apex Race')||'').trim().slice(0,40);if(!name)return;
-  const {data,error}=await apexSupabase.from('game_rooms').insert({host_id:Auth.account.id,name,track_id:Save.trackId||'nurburgring',max_players:8}).select().single();
+  const {data,error}=await apexSupabase.from('game_rooms').insert({host_id:Auth.account.id,name,track_id:(TRACKS.some(t=>t.id===Save.trackId&&!t.local)?Save.trackId:'nurburgring'),max_players:8}).select().single();
   if(error){this.status('Не удалось создать комнату: '+error.message);return;}
   // The database trigger adds the host to room_members atomically with room creation.
   await this.enterRoom(data);
@@ -2894,7 +3145,7 @@ const UI = {
     document.getElementById('menu-summary').textContent = `${getCarDef().name} • ${Save.engine} • ${getTrackDef().name}`;
   },
   openPreRace() {
-    document.getElementById('pr-track').innerHTML = TRACKS.map(t => `<option value="${t.id}" ${Save.trackId===t.id?'selected':''}>${t.name} (${t.country})</option>`).join('');
+    document.getElementById('pr-track').innerHTML = allTracks().map(t => `<option value="${t.id}" ${Save.trackId===t.id?'selected':''}>${t.name} (${t.country})</option>`).join('');
     const raceCars=CARS.filter(c=>ownsCar(c.id)||c.id===Save.carId);
     document.getElementById('pr-car').innerHTML = raceCars.map(c => `<option value="${c.id}" ${Save.carId===c.id?'selected':''}>${c.name}</option>`).join('');
     document.getElementById('pr-weather').value = Save.weather || 'clear';
@@ -2902,7 +3153,7 @@ const UI = {
     this.showOverlay('prerace-modal');
   },
   openTracks() {
-    document.getElementById('tracks-list').innerHTML = TRACKS.map(t => {
+    document.getElementById('tracks-list').innerHTML = allTracks().map(t => {
       const best = Save.bestTimes[t.id] ? fmtTime(Save.bestTimes[t.id]) : '--:--.--';
       return `<div class="glass" style="padding:16px; border-color:${Save.trackId===t.id?'#ef4444':'rgba(255,255,255,0.12)'};"><div style="font-size:11px; color:#f97316; font-weight:700;">${t.country} • ${t.lengthLabel}</div><div class="font-racing" style="font-size:16px; font-weight:800; margin:6px 0;">${t.name}</div><p style="font-size:12px; color:var(--muted); margin:0 0 10px;">${t.desc}</p><div style="font-size:12px; color:#22c55e; margin-bottom:10px;">Рекорд: ${best}</div><button class="btn ${Save.trackId===t.id?'btn-primary':''}" style="width:100%;" onclick="Save.trackId='${t.id}'; persistSave(); UI.openTracks(); toast('Трасса выбрана');">${Save.trackId===t.id ? 'Выбрано' : 'Выбрать'}</button></div>`;
     }).join('');
@@ -3320,7 +3571,7 @@ setTimeout(()=>ApexLiveOperations.start(),1500);
 lastTime = performance.now();
 animate(lastTime);
 </script>
-<script src="./track-editor.js?v=20270101.29"></script>
-<script src="./apex-features.js?v=20270101.29"></script>
+<script src="./track-editor.js?v=20270102.1"></script>
+<script src="./apex-features.js?v=20270102.1"></script>
 </body>
 </html>
