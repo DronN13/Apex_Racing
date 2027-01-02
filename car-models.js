@@ -172,10 +172,12 @@ window.ApexModels = (() => {
     }
 
     // Свет, зеркала, пороги, арки
-    // Задняя панель кузова: формирует опору под задними фонарями и закрывает пустоту.
-    const rearPanelY = Sf(-h) - .13;
-    box(g, paint, hw*1.72, .22, .13, 0, rearPanelY, -h+.015);
-    box(g, trim, hw*1.78, .075, .16, 0, rearPanelY-.135, -h+.015);
+    // Общая задняя панель-фасция: расположена снаружи торца кузова,
+    // поэтому опора под задними фонарями видна на всех типах автомобилей.
+    const rearLampY = Sf(-h) - .14;
+    const rearPanelWidth = Wf(-h) * 1.92;
+    box(g, paint, rearPanelWidth, .30, .12, 0, rearLampY-.12, -h-.045);
+    box(g, trim, rearPanelWidth*1.02, .09, .15, 0, rearLampY-.315, -h-.035);
     const ny = nose*.80 + (tall?-.02:-.01), tailY = Sf(-h)-.14;
     for (const s of [-1,1]) {
       const lx = s*hw*st.nw*.66;
@@ -192,7 +194,8 @@ window.ApexModels = (() => {
       add(g,new THREE.SphereGeometry(1,16,12),paint, s*hw*1.07,hood+.16,mz).scale.set(.12,.062,.11);
       box(g,trim,.07,.11,WB-2*AR-.04, s*hw*.94, base+.02, 0);
       for (const a of [-WB/2,WB/2]) {
-        bar(g,trim,V(s*hw*.56,wy,a),V(s*hw*.58,wy,a),AR-.05,24);
+        // Узкая ступичная ось вместо крупного чёрного диска за колесом.
+        bar(g,trim,V(s*hw*.56,wy,a),V(s*hw*.58,wy,a),.045,12);
         if (s>0) bar(g,trim,V(-hw*.92,wy,a),V(hw*.92,wy,a),.045,8);   // ось
         if (tall) {
           const pts = range(0,P,14).map(k => V(s*hw*1.01, wy+AR*Math.sin(k), a+AR*Math.cos(k)));
@@ -284,7 +287,7 @@ window.ApexModels = (() => {
       case 'rings': ring(rim,r*.70,.018,.12); ring(rim,r*.42,.018,.135); each(4,a=>spoke(a,a,0,r,.020)); break;
       default: each(5,a=>spoke(a,a,0,r,.034));
     }
-    disc(rim,r*.2,.08,.15); disc(trim,r*.07,.15,.165,12);
+    disc(rim,r*.2,.08,.15);
     bake(g); spin.add(g);
   }
 
