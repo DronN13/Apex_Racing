@@ -338,10 +338,6 @@
         <select id="pr-track"></select>
       </div>
       <div>
-        <label class="field-label">Автомобиль</label>
-        <select id="pr-car"></select>
-      </div>
-      <div>
         <label class="field-label">Количество кругов</label>
         <select id="pr-laps">
           <option value="1">1 круг</option>
@@ -2394,18 +2390,16 @@ const Game = {
   startRaceFromUI() {
     try {
       const trackSelect=document.getElementById('pr-track');
-      const carSelect=document.getElementById('pr-car');
       const lapsSelect=document.getElementById('pr-laps');
       const diffSelect=document.getElementById('pr-diff');
       const weatherSelect=document.getElementById('pr-weather');
-      if(!trackSelect||!carSelect||!lapsSelect||!diffSelect||!weatherSelect) throw new Error('Не найдены настройки заезда. Закрой окно и нажми «Начать гонку» ещё раз.');
+      if(!trackSelect||!lapsSelect||!diffSelect||!weatherSelect) throw new Error('Не найдены настройки заезда. Закрой окно и нажми «Начать гонку» ещё раз.');
       const selectedTrack=allTracks().find(t=>t.id===trackSelect.value);
-      const selectedCar=CARS.find(c=>c.id===carSelect.value);
+      const selectedCar=getCarDef(Save.carId);
       if(!selectedTrack) throw new Error('Выбранная трасса не найдена. Открой параметры заезда заново.');
-      if(!selectedCar||(!ownsCar(selectedCar.id)&&selectedCar.id!==Save.carId)) throw new Error('Этот автомобиль недоступен. Выбери свой автомобиль.');
+      if(!selectedCar||(!ownsCar(selectedCar.id)&&selectedCar.id!==Save.carId)) throw new Error('Выбранный в меню автомобиль недоступен. Выбери другой автомобиль в меню.');
       raceCfg.practice=selectedTrack.id==='test_park';
       Save.trackId=selectedTrack.id;
-      Save.carId=selectedCar.id;
       raceCfg.laps=raceCfg.practice?999999:(Math.max(1,Math.min(5,parseInt(lapsSelect.value,10)||3)));
       raceCfg.diff=['easy','medium','hard'].includes(diffSelect.value)?diffSelect.value:'medium';
       raceCfg.weather=['clear','cloudy','rain'].includes(weatherSelect.value)?weatherSelect.value:'clear';
@@ -3184,8 +3178,6 @@ const UI = {
   },
   openPreRace() {
     document.getElementById('pr-track').innerHTML = allTracks().map(t => `<option value="${t.id}" ${Save.trackId===t.id?'selected':''}>${t.name} (${t.country})</option>`).join('');
-    const raceCars=CARS.filter(c=>ownsCar(c.id)||c.id===Save.carId);
-    document.getElementById('pr-car').innerHTML = raceCars.map(c => `<option value="${c.id}" ${Save.carId===c.id?'selected':''}>${c.name}</option>`).join('');
     document.getElementById('pr-weather').value = Save.weather || 'clear';
     document.getElementById('pr-spec').textContent = `${Save.engine} • ${Save.drivetrain} • ${getCarStats().hp} л.с.`;
     this.showOverlay('prerace-modal');
