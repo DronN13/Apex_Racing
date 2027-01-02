@@ -2674,7 +2674,7 @@ const ApexShop = {
       const panel=root.firstElementChild,heading=panel.querySelector('h2'),close=panel.querySelector('#apex-shop-close'),intro=panel.querySelector('p');
       root.classList.add('apex-shop-showroom');root.style.background='transparent';
       document.getElementById('main-menu')?.classList.add('showroom-mode');
-      heading.textContent='АВТОМОБИЛИ';heading.style.marginLeft='44px';
+      heading.textContent='АВТОМОБИЛИ';window.ApexI18n?.translateTree(heading);heading.style.marginLeft='44px';
       const header=panel.querySelector('div:first-child');header.style.position='relative';header.style.paddingTop='2px';
       close.textContent='←';close.title='Назад';close.setAttribute('aria-label','Назад');close.style.cssText='position:absolute;left:0;top:0;min-width:36px;padding:8px 10px;font-size:20px;z-index:2';
       close.onclick=leaveCarsShowroom;
@@ -3693,8 +3693,8 @@ lastTime = performance.now();
 animate(lastTime);
 </script>
 <script src="./track-editor.js?v=20270102.1"></script>
-<script src="./apex-features.js?v=20270102.31"></script>
+<script src="./apex-features.js?v=20270102.32"></script>
 <script src="./tester-mode.js?v=20270102.26"></script>
-<script src="./localization.js?v=20270102.31"></script>
+<script src="./localization.js?v=20270102.32"></script>
 </body>
 </html>
