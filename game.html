@@ -72,7 +72,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
 <script src="car-models.js?v=20270103.1"></script>
 <script src="scenery.js?v=20270103.1"></script>
-<script src="physics.js?v=20270103.1"></script>
+<script src="physics.js?v=20270103.3"></script>
 <script src="ai.js?v=20270103.1"></script>
 <style>
   :root {
@@ -1762,7 +1762,9 @@ function buildTrack(trackDef, target = worldGroup) {
 
 let Mode = 'menu';
 let playerCar = null, aiCars = [], cameraMode = 0;
-const CAM_NAMES = ['Третье лицо', 'Капот', 'Салон', 'Свободная внешняя'];
+const CAM_NAMES = ['Третье лицо', 'Капот', 'Свободная внешняя'];
+let camYaw = 0, camLift = 0, camDrag = null;   // поворот камеры мышью или пальцем
+function resetCameraTurn() { camYaw = 0; camLift = 0; }
 const keys = {};
 let raceCfg = { laps: 3, diff: 'medium', weather: 'clear' };
 let raceTimer = 0, lapTimer = 0, currentLap = 1, bestLap = Infinity, checkpointPassed = false, raceCheckpointCursor = 0;
@@ -1944,8 +1946,9 @@ function updatePlayerPhysics(dt) {
   const handbrake = (ApexControls.isDown('handbrake') || ApexControls.touch.handbrake) ? 1 : 0;
   const boostKey  = (ApexControls.isDown('nitro') || ApexControls.touch.nitro) ? 1 : 0;
   playerCar.isBoosting = !!(boostKey && throttle && playerCar.boost > 0.02);
-  if (playerCar.isBoosting) playerCar.boost = Math.max(0, playerCar.boost - dt * 0.28);
-  else playerCar.boost = Math.min(1, playerCar.boost + dt * 0.09);
+  // полный бак нитро горит 10 секунд и набирается за 6; в заносе набирается вдвое быстрее
+  if (playerCar.isBoosting) playerCar.boost = Math.max(0, playerCar.boost - dt * 0.1);
+  else playerCar.boost = Math.min(1, playerCar.boost + dt * (playerCar.phys?.drift ? 0.34 : 0.17));
   const fwd = new THREE.Vector3(Math.sin(playerCar.yaw), 0, Math.cos(playerCar.yaw));
   const rgt = new THREE.Vector3(fwd.z, 0, -fwd.x);
   const phys = playerCar.phys || (playerCar.phys = { vx:0, vy:0, r:0 });
@@ -2240,9 +2243,15 @@ function updateCamera(dt) {
   let targetPos, targetLook;
   if (cameraMode === 0) { targetPos = p.clone().addScaledVector(fwd, -7.8); targetPos.y += 3.1; targetLook = p.clone().addScaledVector(fwd, 6.0); targetLook.y += 1.0; }
   else if (cameraMode === 1) { targetPos = p.clone().addScaledVector(fwd, 1.82); targetPos.y += 1.48; targetLook = p.clone().addScaledVector(fwd, 16.0); targetLook.y += 0.95; }
-  else if (cameraMode === 2) { targetPos = p.clone().addScaledVector(fwd, -0.05); targetPos.y += 1.16; targetLook = p.clone().addScaledVector(fwd, 14.0); targetLook.y += 1.05; }
   else { targetPos = p.clone().addScaledVector(fwd, -13.5); targetPos.y += 6.2; targetLook = p.clone().addScaledVector(fwd, 2.0); targetLook.y += 1.0; }
-  camera.position.lerp(targetPos, Math.min(1, dt * (cameraMode === 2 || cameraMode === 1 ? 26 : 9)));
+  if (cameraMode === 1) {            // с капота: поворачиваем взгляд
+    const dir = targetLook.sub(targetPos).applyAxisAngle(camera.up, camYaw); dir.y -= camLift * 14;
+    targetLook = targetPos.clone().add(dir);
+  } else if (camYaw || camLift) {    // снаружи: камера облетает машину
+    targetPos.sub(p).applyAxisAngle(camera.up, camYaw).add(p); targetPos.y = Math.max(p.y + 1, targetPos.y + camLift * 8);
+    const k = Math.min(1, Math.abs(camYaw)); targetLook.lerp(new THREE.Vector3(p.x, p.y + 1, p.z), k);
+  }
+  camera.position.lerp(targetPos, Math.min(1, dt * (cameraMode === 1 ? 26 : camDrag ? 18 : 9)));
   camera.lookAt(targetLook);
   if (rainSystem.visible) {
     rainSystem.position.set(p.x, p.y - 10, p.z);
@@ -2409,7 +2418,7 @@ const Game = {
     else {playerCar.pos.copy(s0.p);playerCar.pos.y += 0.1;playerCar.yaw = Math.atan2(s0.tan.x, s0.tan.z);}
     playerCar.vel.set(0,0,0); playerCar.speed = 0; playerCar.lastT = raceCfg.practice ? 0 : spawnU;
     lastCheckpointIdx = 0; wrongWayTimer = 0;
-    raceTimer = 0; lapTimer = 0; currentLap = 1; bestLap = Infinity; checkpointPassed = false; raceCheckpointCursor = 0;
+    raceTimer = 0; lapTimer = 0; currentLap = 1; bestLap = Infinity; checkpointPassed = false; raceCheckpointCursor = 0; resetCameraTurn();
     Mode = 'countdown'; applyWeather(raceCfg.weather);
     if (!raceCfg.practice && !def.local && !window.ApexTestMode?.active && window.ApexSessionData?.verified === true) ApexRace.start();
     document.getElementById('h-weather-lbl').textContent = 'Погода: ' + (raceCfg.weather === 'rain' ? 'Дождь' : raceCfg.weather === 'cloudy' ? 'Облачно' : 'Ясно');
@@ -3213,7 +3222,7 @@ window.addEventListener('keydown', e => {
     if (Mode === 'racing' || Mode === 'countdown') e.preventDefault();
   }
   keys[e.code] = true;
-  if (ApexControls.matches('camera',e.code) && (Mode === 'racing' || Mode === 'countdown')) { cameraMode = (cameraMode + 1) % 4; toast('Камера: ' + CAM_NAMES[cameraMode]); }
+  if ((ApexControls.matches('camera',e.code) || e.code === 'KeyK') && (Mode === 'racing' || Mode === 'countdown')) { cameraMode = (cameraMode + 1) % CAM_NAMES.length; resetCameraTurn(); toast('Камера: ' + CAM_NAMES[cameraMode]); }
   if (e.code==='KeyR' && raceCfg.practice && Mode==='racing' && playerCar) {
     playerCar.pitch=0;playerCar.roll=0;playerCar.jumpVelocity=0;playerCar.airRollRate=0;playerCar.airPitchRate=0;playerCar.wasAirborne=false;
     playerCar.mesh.bodyGroup.rotation.set(0,0,0);
@@ -3235,6 +3244,20 @@ window.addEventListener('keyup', e => {
   keys[e.code] = false;
   if (e.code === 'Tab') document.getElementById('tab-overlay').classList.add('hidden');
 });
+// В гонке камеру можно крутить: тянуть мышью или пальцем по экрану, двойной щелчок возвращает назад.
+window.addEventListener('pointerdown', e => {
+  if ((Mode !== 'racing' && Mode !== 'countdown') || e.target.closest?.('button,input,select,#apex-touch-controls > *')) return;
+  camDrag = { id:e.pointerId, x:e.clientX, y:e.clientY };
+});
+window.addEventListener('pointermove', e => {
+  if (!camDrag || e.pointerId !== camDrag.id) return;
+  camYaw = Math.atan2(Math.sin(camYaw - (e.clientX - camDrag.x) * 0.008), Math.cos(camYaw - (e.clientX - camDrag.x) * 0.008));
+  camLift = Math.max(-0.25, Math.min(0.75, camLift + (e.clientY - camDrag.y) * 0.003));
+  camDrag.x = e.clientX; camDrag.y = e.clientY;
+});
+['pointerup','pointercancel'].forEach(t => window.addEventListener(t, e => { if (camDrag?.id === e.pointerId) camDrag = null; }));
+window.addEventListener('dblclick', resetCameraTurn);
+window.addEventListener('contextmenu', e => { if (Mode === 'racing') e.preventDefault(); });
 // Область просмотра гаража теперь пропускает события напрямую на canvas.
 // ПКМ вращает камеру; колесо масштабирует. Панель настроек остаётся кликабельной.
 window.addEventListener('pointerdown', e => {
@@ -3624,6 +3647,6 @@ animate(lastTime);
 <script src="./apex-features.js?v=20270102.32"></script>
 <script src="./tester-mode.js?v=20270102.26"></script>
 <link rel="stylesheet" href="./mobile.css?v=20270103.1">
-<script src="./localization.js?v=20270103.2"></script>
+<script src="./localization.js?v=20270103.3"></script>
 </body>
 </html>

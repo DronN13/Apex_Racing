@@ -32,6 +32,14 @@
     const speed = Math.hypot(vx, vy);
     const dir = vx >= 0 ? 1 : -1;
 
+    // Занос: ручник срывает корму, дальше машина скользит боком и почти не теряет скорость.
+    // Заканчивается сам, когда кнопка отпущена и машина выровнялась.
+    const slipNow = Math.atan2(vy, vx);
+    if (env.onGround === false || speed < 6 || vx <= 0) state.drift = false;
+    else if (input.handbrake) state.drift = true;
+    else if (Math.abs(slipNow) < 0.12 || input.brake > 0) state.drift = false;
+    if (state.drift) return driftStep(state, spec, input, env, dt, speed, slipNow);
+
     // Руль: на скорости угол ограничен, чтобы клавиатура не срывала машину мгновенно
     const mu = spec.mu * env.grip;
     const lock = Math.min(0.58, 0.9 * L * mu * G / Math.max(1, vx * vx) + 0.06);
@@ -52,8 +60,8 @@
     // Передачи и тяга
     const gb = gearbox(state, Math.abs(vx), spec.topMs);
     let drive = 0;
-    const power = spec.power * (input.boost ? 1.38 : 1);
-    const top = spec.topMs * (input.boost ? 1.12 : 1);
+    const power = spec.power * (input.boost ? 1.6 : 1);
+    const top = spec.topMs * (input.boost ? 1.2 : 1);
     let reverse = false;
     if (input.throttle > 0 && vx > -0.5) {
       // Трогаемся с подгазовкой: на первой передаче сцепление проскальзывает и мотор держит обороты
@@ -62,6 +70,8 @@
       drive = input.throttle * Math.min(wheelPower / Math.max(Math.abs(vx), 7), m * 14);
       if (vx >= top) drive = 0;
     }
+    // нитро толкает и там, где мотор уже упирается в сцепление шин
+    const push = input.boost && input.throttle > 0 && vx > 2 && vx < top && env.onGround !== false ? m * 3.5 : 0;
     let brake = 0;
     if (input.brake > 0) {
       if (vx > 0.6) brake = input.brake * mu * (Nf + Nr) * 0.96;
@@ -93,7 +103,7 @@
 
     const rolling = air || speed < 0.05 ? 0 : 0.015 * m * G * (env.grip < 0.9 ? 2.4 : 1) * dir;
     const gravity = air ? 0 : -m * G * (env.slope || 0);
-    const Fx = Fxf * Math.cos(delta) + Fxr - Fyf * Math.sin(delta) - drag * (speed ? vx / speed : 0) - rolling + gravity;
+    const Fx = Fxf * Math.cos(delta) + Fxr - Fyf * Math.sin(delta) - drag * (speed ? vx / speed : 0) - rolling + gravity + push;
     const Fy = air ? -drag * (speed ? vy / speed : 0) : Fyf * Math.cos(delta) + Fyr + Fxf * Math.sin(delta);
 
     const ax = Fx / m, ay = Fy / m;
@@ -120,6 +130,26 @@
     state.ay = (state.ay || 0) + (ay - (state.ay || 0)) * Math.min(1, dt * 10);
     state.rpm = input.throttle > 0 && gb.g === 0 ? Math.max(gb.rpm, 0.55 * input.throttle) : gb.rpm; state.gear = nvx < -0.5 ? 'R' : gb.g + 1;
     state.dyaw = (state.dyaw || 0) + nr * dt;
+    return state;
+  }
+
+  function driftStep(state, spec, input, env, dt, speed, slip) {
+    const grip = clamp(env.grip, 0.4, 1);
+    const targetR = input.steer ? input.steer * 1.55 : clamp(slip * 2.2, -1.5, 1.5);
+    let r = state.r + (targetR - state.r) * Math.min(1, dt * 6);
+    const catchUp = (input.handbrake ? 1.7 : 3.2) * grip;      // как быстро траектория догоняет нос
+    slip = clamp(slip - (r + catchUp * slip) * dt, -0.85, 0.85);
+    const top = spec.topMs * (input.boost ? 1.2 : 1);
+    let accel = input.throttle > 0 ? (speed < top ? (input.boost ? 5 : input.handbrake ? -0.6 : 1.5) : 0) : -2.5;
+    accel -= Math.abs(slip) * 1.2;
+    const v = Math.max(0, speed + accel * dt);
+    state.vx = v * Math.cos(slip); state.vy = v * Math.sin(slip); state.r = r;
+    state.delta = (state.delta || 0) + clamp(input.steer * 0.4 - slip * 0.6 - (state.delta || 0), -3.2 * dt, 3.2 * dt);
+    state.ax = (state.ax || 0) * (1 - Math.min(1, dt * 10));
+    state.ay = (state.ay || 0) + (v * r - (state.ay || 0)) * Math.min(1, dt * 10);
+    const gb = gearbox(state, state.vx, spec.topMs);
+    state.rpm = input.throttle > 0 ? Math.min(1.02, gb.rpm + 0.12) : gb.rpm; state.gear = gb.g + 1;
+    state.dyaw = (state.dyaw || 0) + r * dt;
     return state;
   }
 
