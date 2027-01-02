@@ -2566,7 +2566,7 @@ const ApexShop = {
       const drawList=()=>{
         list.innerHTML=CARS.map(c=>{
           const item=getCarShopItem(c.id),ownedCar=ownsCar(c.id);
-          const status=ownedCar?(Save.carId===c.id?'ВЫБРАНО':'ДОСТУПНО'):!item?'НЕДОСТУПНО':Number(item[3])===0?'ПОЛУЧИТЬ':Number(item[3]).toLocaleString('ru-RU')+' 🪙';
+          const status=ownedCar?(Save.carId===c.id?'ВЫБРАНО':'ДОСТУПНО'):c.id==='apex_omega'?'ТОЛЬКО НАБОР':!item?'НЕДОСТУПНО':Number(item[3])===0?'ПОЛУЧИТЬ':Number(item[3]).toLocaleString('ru-RU')+' 🪙';
           return '<button class="btn apex-car-choice '+(c.id===selected.id?'btn-active':'')+'" data-car-choice="'+c.id+'"><span>🚘 '+c.name+'</span><small style="color:'+(ownedCar?'#4ade80':'#facc15')+'">'+status+'</small></button>';
         }).join('');
         window.ApexI18n?.translateTree(list);
@@ -2581,7 +2581,7 @@ const ApexShop = {
         window.ApexI18n?.translateTree(info);
         const shopItem=getCarShopItem(selected.id),ownedCar=ownsCar(selected.id);
         selectBtn.disabled=false;
-        selectBtn.textContent=ownedCar?(Save.carId===selected.id?'ВЫБРАНО':'ВЫБРАТЬ'):!shopItem?'НЕДОСТУПНО':Number(shopItem[3])===0?'ПОЛУЧИТЬ':'КУПИТЬ';
+        selectBtn.textContent=ownedCar?(Save.carId===selected.id?'ВЫБРАНО':'ВЫБРАТЬ'):selected.id==='apex_omega'?'ТОЛЬКО НАБОР':!shopItem?'НЕДОСТУПНО':Number(shopItem[3])===0?'ПОЛУЧИТЬ':'КУПИТЬ';
         window.ApexI18n?.translateTree(info);
         disposePreview();
         previewModel=buildCarMesh(selected,{...DEFAULT_SAVE,bodyColor:selected.defaultColor||'#ef4444',rimColor:'#dbeafe',tint:'light',decals:[]});
@@ -2610,6 +2610,11 @@ const ApexShop = {
         }
         const item=getCarShopItem(selected.id);
         if(!item){toast('Этот автомобиль сейчас нельзя приобрести.');return;}
+        if(selected.id==='apex_omega'){
+          leaveCarsShowroom();
+          showPreview(item);
+          return;
+        }
         selectBtn.disabled=true;
         const ok=await this.buy(item[1]);
         selectBtn.disabled=false;
@@ -3576,6 +3581,6 @@ animate(lastTime);
 <script src="./track-editor.js?v=20270102.33"></script>
 <script src="./apex-features.js?v=20270102.32"></script>
 <script src="./tester-mode.js?v=20270102.26"></script>
-<script src="./localization.js?v=20270102.36"></script>
+<script src="./localization.js?v=20270102.37"></script>
 </body>
 </html>
