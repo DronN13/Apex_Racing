@@ -3247,8 +3247,15 @@ window.addEventListener('keyup', e => {
   keys[e.code] = false;
   if (e.code === 'Tab') document.getElementById('tab-overlay').classList.add('hidden');
 });
-canvas.addEventListener('mousedown', e => { if (Mode === 'garage') { gDragging = true; gLastX = e.clientX; gLastY = e.clientY; } });
-window.addEventListener('mouseup', () => { gDragging = false; });
+// В гараже камера вращается только при зажатой правой кнопке мыши.
+canvas.addEventListener('mousedown', e => {
+  if (Mode === 'garage' && e.button === 2) {
+    e.preventDefault();
+    gDragging = true; gLastX = e.clientX; gLastY = e.clientY;
+  }
+});
+canvas.addEventListener('contextmenu', e => { if (Mode === 'garage') e.preventDefault(); });
+window.addEventListener('mouseup', e => { if (e.button === 2) gDragging = false; });
 window.addEventListener('mousemove', e => {
   if (Mode === 'garage' && gDragging) {
     gYaw -= (e.clientX - gLastX) * 0.008;
