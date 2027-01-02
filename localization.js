@@ -1006,6 +1006,7 @@ const translations={
 'Сохранено. Карта появилась в выборе трасс.':'Saved. The track is now in the track list.',
 "НИТРО":"NITRO",
 "РУЧНИК":"DRIFT",
+"ВРЕМЯ КРУГА":"LAP TIME",
 };
 const reverse={};
 Object.keys(translations).forEach(ru=>{reverse[translations[ru]]=ru;});
