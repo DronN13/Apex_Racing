@@ -198,7 +198,10 @@
 
   #garage-ui {
     flex-direction: row; justify-content: space-between; align-items: stretch; padding: 18px;
+    /* Прозрачная область гаража пропускает мышь к 3D-холсту. */
+    pointer-events: none;
   }
+  #garage-ui > .garage-panel { pointer-events: auto; }
   .garage-panel {
     width: 370px; max-width: 92vw; max-height: calc(100vh - 36px); overflow-y: auto; padding: 18px;
     pointer-events: auto;
@@ -3247,19 +3250,15 @@ window.addEventListener('keyup', e => {
   keys[e.code] = false;
   if (e.code === 'Tab') document.getElementById('tab-overlay').classList.add('hidden');
 });
-// Управление камерой гаража: фон overlay закрывает canvas, поэтому
-// принимаем ввод на самом overlay, но не на панели с кнопками и настройками.
-const garageOverlay = document.getElementById('garage-ui');
-const isGarageViewTarget = target =>
-  Mode === 'garage' && (target === garageOverlay || target === canvas);
-
+// Область просмотра гаража теперь пропускает события напрямую на canvas.
+// ПКМ вращает камеру; колесо масштабирует. Панель настроек остаётся кликабельной.
 window.addEventListener('pointerdown', e => {
-  if (e.button !== 2 || !isGarageViewTarget(e.target)) return;
+  if (Mode !== 'garage' || e.button !== 2 || e.target !== canvas) return;
   e.preventDefault();
   gDragging = true; gLastX = e.clientX; gLastY = e.clientY;
 }, true);
 window.addEventListener('contextmenu', e => {
-  if (Mode === 'garage' && (e.target === garageOverlay || e.target === canvas)) e.preventDefault();
+  if (Mode === 'garage' && e.target === canvas) e.preventDefault();
 }, true);
 window.addEventListener('pointerup', e => { if (e.button === 2) gDragging = false; }, true);
 window.addEventListener('pointercancel', () => { gDragging = false; }, true);
@@ -3272,7 +3271,7 @@ window.addEventListener('pointermove', e => {
   }
 }, true);
 window.addEventListener('wheel', e => {
-  if (!isGarageViewTarget(e.target)) return;
+  if (Mode !== 'garage' || e.target !== canvas) return;
   e.preventDefault();
   gDist = Math.max(4.5, Math.min(12.5, gDist + e.deltaY * 0.005));
 }, { passive: false, capture: true });
