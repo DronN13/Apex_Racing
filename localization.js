@@ -399,6 +399,7 @@ const translations={
 "ПРЕДПРОСМОТР АВТОМОБИЛЯ":"CAR PREVIEW",
 "3D-предпросмотр временно недоступен.":"3D preview is temporarily unavailable.",
 "Автомобили":"Cars",
+"АвТОМОБИЛИ":"CARS",
 "Наклейки и ливреи":"Stickers & Liveries",
 "Двигатели":"Engines",
 "Турбонаддув":"Turbocharging",
