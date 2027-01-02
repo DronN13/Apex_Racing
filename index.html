@@ -2000,6 +2000,7 @@ function updatePlayerPhysics(dt) {
           playerCar.pos.z+=Math.sin(tube.yaw)*side*(Math.abs(localX)-limit);
           const nx=side*Math.cos(tube.yaw),nz=-side*Math.sin(tube.yaw);
           const hit=ApexPhysics.bounce(playerCar.vel,-nx,-nz,.18,.28);
+          if(window.ApexTester?.active)window.ApexTester.logEvent('СТОЛКНОВЕНИЕ С ХИТБОКСОМ ТРУБЫ',{tubeIndex:activeTrack.driveTubes.indexOf(tube)+1,localX:Number(localX.toFixed(2)),localZ:Number(localZ.toFixed(2)),impact:Number(hit.toFixed(2)),speed:Number(playerCar.vel.length().toFixed(2))},'tube-'+activeTrack.driveTubes.indexOf(tube));
           if(hit>2)Sound.crash(Math.min(1,hit/22));
         }
       }
@@ -2118,6 +2119,7 @@ function updatePlayerPhysics(dt) {
     if (wwSub) wwSub.textContent = `РАЗВЕРНИТЕСЬ! Телепорт через ${leftSec} с`;
     if (wrongWayTimer >= 3.2) {
       const targetCp = (activeTrack.checkpoints && activeTrack.checkpoints[lastCheckpointIdx]) ? activeTrack.checkpoints[lastCheckpointIdx] : activeTrack.samples[0];
+      if(window.ApexTester)window.ApexTester.onTeleport(targetCp,lastCheckpointIdx);
       playerCar.pos.copy(targetCp.p); playerCar.pos.y += 0.1;
       playerCar.yaw = Math.atan2(targetCp.tan.x, targetCp.tan.z);
       playerCar.vel.set(0,0,0); playerCar.speed = 0;
@@ -3680,5 +3682,6 @@ animate(lastTime);
 </script>
 <script src="./track-editor.js?v=20270102.1"></script>
 <script src="./apex-features.js?v=20270102.1"></script>
+<script src="./tester-mode.js?v=20270102.19"></script>
 </body>
 </html>
