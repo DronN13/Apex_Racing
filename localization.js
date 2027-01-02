@@ -473,7 +473,7 @@ const translations={
 "Этот автомобиль сейчас нельзя приобрести.":"This car is not available for purchase right now.",
 "Автомобиль приобретён и выбран.":"Car purchased and selected.",
 "Назад":"Back",
-"Паки эмодзи":"Emoji Packs"
+"Паки эмодзи":"Emoji Packs",
 "Загрузка...":"Loading...",
 "С ВОЗВРАЩЕНИЕМ":"WELCOME BACK",
 "Например, Racer_01":"For example, Racer_01",
