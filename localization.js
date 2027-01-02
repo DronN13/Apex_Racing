@@ -935,6 +935,8 @@ const translations={
 "КОПИРОВАТЬ ЛОГ":"COPY LOG",
 "ОЧИСТИТЬ ЛОГ":"CLEAR LOG",
 "T — открыть/закрыть":"T — open/close",
+"до ":"up to ",
+"Локальный тестовый аккаунт создан. Данные не сохраняются на сервер.":"Local test account created. Data is not saved to the server.",
 };
 const reverse={};
 Object.keys(translations).forEach(ru=>{reverse[translations[ru]]=ru;});
