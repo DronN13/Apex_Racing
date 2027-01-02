@@ -131,12 +131,14 @@ window.ApexModels = (() => {
     };
     const rings = zs.map(z => { const r = section(z); return r.concat(r.slice(0,-1).reverse().map(p => [-p[0],p[1],p[2]])); });
     grid(g, paint, rings);
-    // Закрытый внутренний объём шасси: днище не должно просвечивать насквозь.
-    box(g, trim, W*.80, .30, L*.82, 0, base+.15, 0);
-    for (const i of [0, rings.length-1]) {
-      const ring = rings[i], mid = [0, ring.reduce((s,p)=>s+p[1],0)/ring.length, ring[0][2]];
-      grid(g, trim, [ring.concat([ring[0]]), ring.concat([ring[0]]).map(()=>mid)]);
-    }
+    // Торцы кузова: двусторонние, чтобы корму и нос никогда не было видно насквозь
+    const closed = m => { const c = m.clone(); c.side = THREE.DoubleSide; return c; };
+    const cap = (mat, ring) => {
+      const mid = [0,1,2].map(k => k ? ring.reduce((s,p)=>s+p[k],0)/ring.length : 0), loop = ring.concat([ring[0]]);
+      grid(g, mat, [loop, loop.map(()=>mid)]);
+    };
+    cap(closed(paint), rings[0]);
+    cap(closed(trim), rings[rings.length-1]);
     // Поверхность кузова в точке (x,z) — для фар, полос и наклеек
     const surfY = (x,z) => {
       const p = section(Math.max(-h,Math.min(h,z))), ax = Math.abs(x);
@@ -156,7 +158,21 @@ window.ApexModels = (() => {
     const patch = (mat,z0,z1,a0,a1,lift,nz,na) => grid(g, mat, range(z0,z1,nz).map(z => range(a0,a1,na).map(a => cp(z,a,lift))));
     const P = Math.PI, first = cz[0], last = cz[cz.length-1];
     if (st.cab !== 'open') {
+      // Салон: тёмный пол и сиденья, чтобы через стёкла не было пустоты
+      grid(g, trim, range(first+.04,last-.04,18).map(z => [-1,-.5,0,.5,1].map(k => { const x=k*wide*.82; return [x, surfY(x,z)+.006, z]; })));
+      for (const s of [-1,1]) {
+        const x = s*wide*.42, z = (cz[2]+cz[3])/2 - .18, b = Df(z), tall2 = Math.max(.12, Math.min(.34, (roof-b)*.6));
+        box(g,trim, .34,.08,.40, x, b+.03, z); box(g,trim, .34,tall2,.09, x, b+tall2/2, z-.22);
+      }
       patch(glass, first,last, 0,P, 0, 40,26);
+      // Передний и задний торцы кабины, если крыша не сходится в ноль (универсалы, внедорожники)
+      for (const [z,dir] of [[first,-1],[last,1]]) {
+        if (F(z) < .06) continue;
+        const ring = range(0,P,27).map(a => cp(z,a));
+        cap(closed(paint), ring);
+        const c = [0, ring.reduce((s,p)=>s+p[1],0)/ring.length, z];
+        cap(closed(trim), ring.map(p => [p[0]*.78, c[1]+(p[1]-c[1])*.70+.03, z+dir*.012]));
+      }
       patch(paint, cz[2], cz[3]+.04*L, P*.30,P*.70, .008, 18,14);
       for (const a of [.27,.70]) patch(tall?paint:trim, first+.05,last-.03, P*a,P*(a+.03), .012, 30,4);
       if (tall) for (const z of [(cz[2]+cz[3])/2, cz[2]]) for (const a of [0,.70]) patch(paint, z-.045,z+.045, P*a,P*(a+.30), .014, 4,10);
@@ -174,7 +190,7 @@ window.ApexModels = (() => {
     // Свет, зеркала, пороги, арки
     const ny = nose*.80 + (tall?-.02:-.01), tailY = Sf(-h)-.14;
     for (const s of [-1,1]) {
-      const lx = s*hw*st.nw*.66;
+      const lx = s*Math.min(hw*st.nw*.66, Math.max(.2, Wf(h)-.22));   // фара не шире носа
       if (st.lamp==='round') { bar(g,chrome,V(lx,ny,h-.04),V(lx,ny,h+.012),.115,24); bar(g,head,V(lx,ny,h-.02),V(lx,ny,h+.025),.085,24); }
       else if (st.lamp==='quad') for (const d of [-.1,.1]) bar(g,head,V(lx+d,ny,h-.03),V(lx+d,ny,h+.025),.068,20);
       else if (st.lamp==='strip') {
@@ -188,9 +204,11 @@ window.ApexModels = (() => {
       add(g,new THREE.SphereGeometry(1,16,12),paint, s*hw*1.07,hood+.16,mz).scale.set(.12,.062,.11);
       box(g,trim,.07,.11,WB-2*AR-.04, s*hw*.94, base+.02, 0);
       for (const a of [-WB/2,WB/2]) {
-        // Узкая ступичная ось вместо крупного чёрного диска за колесом.
-        bar(g,trim,V(s*hw*.56,wy,a),V(s*hw*.58,wy,a),.045,12);
-        if (s>0) bar(g,trim,V(-hw*.92,wy,a),V(hw*.92,wy,a),.045,8);   // ось
+        // Тёмная глубина арки: плоская стенка по центру, без дисков за колесом
+        if (s>0) {
+          box(g,trim, hw*1.0, wy+AR-.12-base, AR*1.7, 0, (wy+AR-.12+base)/2, a);
+          bar(g,trim,V(-hw*.92,wy,a),V(hw*.92,wy,a),.045,8);   // ось
+        }
         if (tall) {
           const pts = range(0,P,14).map(k => V(s*hw*1.01, wy+AR*Math.sin(k), a+AR*Math.cos(k)));
           if (!has('squarearch')) for (let i=1;i<pts.length;i++) bar(g,trim,pts[i-1],pts[i],.05);
@@ -206,11 +224,9 @@ window.ApexModels = (() => {
     box(g,trim,hw*st.nw*(tall?1.2:1.1), tall?.30:.16, .05, 0, gy, h+.004);
     if (st.cab==='box'||st.cab==='suv') for (const k of range(-.42,.42,7)) box(g,chrome,.03,.26,.02, k*hw, gy, h+.035);
     const race = cfg.frontBumper==='race', sport = cfg.frontBumper==='sport';
-    box(g,trim,hw*(race?2.04:sport?1.85:1.6), .05, race?.34:sport?.27:.20, 0, base+.01, h-(race?.02:.06));
-    if (race) for (const s of [-1,1]) box(g,paint,.04,.16,.30, s*hw*1.02, base+.09, h-.06);
-    box(g,trim,hw*1.5,.15,.14, 0, base+.13, -h+.02);
-    if (has('diff') || cfg.rearBumper!=='stock' && cfg.rearBumper) for (const x of range(-.5,.5,6)) box(g,trim,.025,cfg.rearBumper==='race'?.20:.13,.36, x*hw, base+.03, -h+.12);
-    if (has('chrome')) for (const z of [h+.06,-h-.06]) bar(g,chrome,V(-hw*.62,base+.18,z),V(hw*.62,base+.18,z),.04,12);
+    if (race || sport) box(g,trim,hw*(race?1.9:1.7), .045, race?.20:.13, 0, base+.03, h-(race?.05:.04));
+    if (race) for (const s of [-1,1]) box(g,paint,.035,.12,.20, s*hw*.95, base+.09, h-.09);
+    if (cfg.rearBumper && cfg.rearBumper!=='stock') for (const x of range(-.45,.45,5)) box(g,trim,.025,cfg.rearBumper==='race'?.15:.10,.22, x*hw, base+.04, -h+.08);
 
     // Детали конкретных машин
     const noSpoiler = !cfg.spoiler || cfg.spoiler==='none';
@@ -282,6 +298,7 @@ window.ApexModels = (() => {
       default: each(5,a=>spoke(a,a,0,r,.034));
     }
     disc(rim,r*.2,.08,.15);
+    disc(chrome,r*.58,-.02,.01);   // тормозной диск виден между спицами
     bake(g); spin.add(g);
   }
 
