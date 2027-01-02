@@ -131,6 +131,8 @@ window.ApexModels = (() => {
     };
     const rings = zs.map(z => { const r = section(z); return r.concat(r.slice(0,-1).reverse().map(p => [-p[0],p[1],p[2]])); });
     grid(g, paint, rings);
+    // Закрытый внутренний объём шасси: днище не должно просвечивать насквозь.
+    box(g, trim, W*.80, .30, L*.82, 0, base+.15, 0);
     for (const i of [0, rings.length-1]) {
       const ring = rings[i], mid = [0, ring.reduce((s,p)=>s+p[1],0)/ring.length, ring[0][2]];
       grid(g, trim, [ring.concat([ring[0]]), ring.concat([ring[0]]).map(()=>mid)]);
@@ -258,7 +260,6 @@ window.ApexModels = (() => {
     const spoke = (a0,a1,r0,r1,w) => bar(g,rim,pt(a0,r0,.14),pt(a1,r1,.12),w,6);
     const profile = [[r,-.15],[R-.05,-.16],[R,-.11],[R,.11],[R-.05,.16],[r,.15]].map(p => new THREE.Vector2(p[0],p[1]));
     add(g,new THREE.LatheGeometry(profile,32),tire).rotation.z = Math.PI/2;
-    disc(trim,r,-.10,.03);
     ring(rim,r,.022,.13);
     if (tireType==='sport') ring(new THREE.MeshStandardMaterial({color:0xdc2626,roughness:.6}),R-.07,.010,.166);
     if (tireType==='slick') ring(new THREE.MeshStandardMaterial({color:0xfacc15,roughness:.6}),R-.07,.012,.166);
