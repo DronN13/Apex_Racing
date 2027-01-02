@@ -2694,7 +2694,9 @@ const ApexShop = {
       heading.textContent='МАГАЗИН';heading.style.marginLeft='';panel.querySelector('div:first-child').style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px';close.textContent='✕';close.title='';close.removeAttribute('aria-label');close.style.cssText='';close.onclick=()=>{if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }}root.remove();};
       intro.style.display='';panel.querySelector('#apex-shop-tabs').style.display='flex';preview.style.display='none';
       grid.className='grid-3';grid.style.cssText='';
-      createPlayerEntity();
+      // После выхода из шоурума возвращаем на пьедестал именно сохранённую машину.
+      createPlayerEntity(Save.carId);
+      if(playerCar?.mesh?.root){playerCar.mesh.root.position.set(0,0,0);playerCar.mesh.root.rotation.set(0,0,0);}
       renderTab('packs');
     };
     tabButtons.forEach(b=>b.onclick=()=>{
@@ -3172,8 +3174,9 @@ const UI = {
     this.showOverlay('main-menu');document.getElementById('main-menu')?.classList.remove('showroom-mode');if(window.__apexShowroomFrame)cancelAnimationFrame(window.__apexShowroomFrame);if(window.__apexShowroomRenderer){try{window.__apexShowroomRenderer.dispose();window.__apexShowroomRenderer.forceContextLoss();}catch(_){ }window.__apexShowroomRenderer=null;}
     Mode = 'menu'; Sound.updateEngine(0, false, 0);
     worldGroup.visible = false; garageGroup.visible = true; applyWeather('clear');
-    createPlayerEntity();
-    document.getElementById('menu-summary').textContent = `${getCarDef().name} • ${Save.engine} • ${getTrackDef().name}`;
+    // Меню всегда пересобирает пьедестал по актуальному сохранённому ID.
+    createPlayerEntity(Save.carId);
+    document.getElementById('menu-summary').textContent = `${getCarDef(Save.carId).name} • ${Save.engine} • ${getTrackDef().name}`;
   },
   openPreRace() {
     document.getElementById('pr-track').innerHTML = allTracks().map(t => `<option value="${t.id}" ${Save.trackId===t.id?'selected':''}>${t.name} (${t.country})</option>`).join('');
