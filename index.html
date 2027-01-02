@@ -2111,7 +2111,7 @@ function updatePlayerPhysics(dt) {
   const dotTan = fwd.dot(cl.sample.tan);
   const wwBanner = document.getElementById('wrong-way-banner');
   const wwSub = document.getElementById('wrong-way-sub');
-  if (Mode === 'racing' && !raceCfg.practice && activeTrack.def.id !== 'test_park' && dotTan < -0.35 && fwdSpeed > 2.5) {
+  if (Mode === 'racing' && !raceCfg.practice && !activeTrack.driveTubes?.length && dotTan < -0.35 && fwdSpeed > 2.5) {
     wrongWayTimer += dt;
     if (wwBanner) wwBanner.classList.remove('hidden');
     const leftSec = Math.max(0, 3.2 - wrongWayTimer).toFixed(1);
