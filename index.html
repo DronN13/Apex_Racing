@@ -2715,6 +2715,7 @@ const ApexShop = {
         const shopItem=getCarShopItem(selected.id),ownedCar=ownsCar(selected.id);
         selectBtn.disabled=false;
         selectBtn.textContent=ownedCar?(Save.carId===selected.id?'ВЫБРАНО':'ВЫБРАТЬ'):!shopItem?'НЕДОСТУПНО':Number(shopItem[3])===0?'ПОЛУЧИТЬ':'КУПИТЬ';
+        window.ApexI18n?.translateTree(info);
         disposePreview();
         previewModel=buildCarMesh(selected,{...DEFAULT_SAVE,bodyColor:selected.defaultColor||'#ef4444',rimColor:'#dbeafe',tint:'light',decals:[]});
         window.__apexCarsShowroomPreviewRoot=previewModel.root;
@@ -2763,7 +2764,7 @@ const ApexShop = {
       document.getElementById('main-menu')?.classList.remove('showroom-mode');
       const panel=root.firstElementChild,heading=panel.querySelector('h2'),close=panel.querySelector('#apex-shop-close'),intro=panel.querySelector('p');
       panel.style.cssText='width:min(1080px,96vw);max-height:90vh;overflow:auto;padding:clamp(14px,2.5vw,24px);margin:auto';
-      heading.textContent='МАГАЗИН';heading.style.marginLeft='';panel.querySelector('div:first-child').style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px';close.textContent='✕';close.title='';close.removeAttribute('aria-label');close.style.cssText='';close.onclick=()=>{if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }}root.remove();};
+      heading.textContent='МАГАЗИН';heading.style.marginLeft='';window.ApexI18n?.translateTree(panel);panel.querySelector('div:first-child').style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px';close.textContent='✕';close.title='';close.removeAttribute('aria-label');close.style.cssText='';close.onclick=()=>{if(window.__apexShopPreviewFrame)cancelAnimationFrame(window.__apexShopPreviewFrame);if(window.__apexShopPreviewRenderer){try{window.__apexShopPreviewRenderer.dispose();window.__apexShopPreviewRenderer.forceContextLoss();}catch(_){ }}root.remove();};
       intro.style.display='';panel.querySelector('#apex-shop-tabs').style.display='flex';preview.style.display='none';
       grid.className='grid-3';grid.style.cssText='';
       // После выхода из шоурума возвращаем на пьедестал именно сохранённую машину.
